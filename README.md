@@ -87,7 +87,7 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 
 ![Antigravity imported chat history with read-only banner](docs/screenshots/trailmeet-antigravity-history.png)
 
-<p align="center"><em>Antigravity history imported from CLI or IDE stores: readable messages, accurate counts, and a clear read-only notice for IDE sessions that aren't in the CLI resume store.</em></p>
+<p align="center"><em>Antigravity history imported from CLI or IDE stores: readable messages and accurate counts. IDE-only sessions can be forked into a new Antigravity CLI session with their transcript as context.</em></p>
 
 ## Why Trailmeet
 
@@ -193,7 +193,7 @@ npm run typecheck      # tsc --noEmit
 npm test               # Git + installer + provider command tests
 npm run test:git       # 17 tests against temporary real Git repositories
 npm run test:setup     # 5 installer recipe/streaming/cancel tests
-npm run test:providers # 3 provider CLI argument tests (Antigravity -p= prompt)
+npm run test:providers # 6 provider CLI + continuation-context tests
 ```
 
 Local workspace data (`workspace-store.json`) lives in Electron's `userData` directory: `~/Library/Application Support/Trailmeet` on macOS. Upgrading from the pre-rename MultiAgent build automatically copies the existing store to the new location on first launch.
@@ -259,13 +259,13 @@ Trailmeet follows the Multica style guide: **Inter Variable** for UI text, **Gei
 ```bash
 npm run test:git       # 17/17 passing
 npm run test:setup     # 5/5 passing
-npm run test:providers # 3/3 passing
+npm run test:providers # 6/6 passing
 npm run typecheck      # clean
 ```
 
 - **Git suite:** repository detection, modified/added/deleted/untracked/renamed files, staging/unstaging, partial hunk staging, commit/amend, history pagination, commit details, branches + remote tracking + detached HEAD, fetch/pull/push/sync with a bare remote, auth/network errors, merge conflicts + resolution, discard, stashes, tags/remotes, repository switching, repository init, filesystem watcher.
 - **Installer suite:** recipe coverage for all seven built-in agents, unknown-provider rejection, stdout/stderr streaming, non-zero exit handling, cancellation.
-- **Provider suite:** Antigravity binary preference and CLI argument shape (`--output-format stream-json` before an attached `-p=<prompt>`, with `--conversation` resume support).
+- **Provider suite:** Antigravity binary preference, CLI argument shape (`--output-format stream-json` before an attached `-p=<prompt>`, with `--conversation` resume support), CLI-store resumability checks and continuation-context building/trimming for imported IDE sessions.
 
 ## Contributing & branch protection
 
@@ -288,7 +288,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 - **Cursor CLI:** no public conversation history interface — live sessions/resume only.
 - **Aider:** non-interactive sessions cannot be resumed — history is read-only.
-- **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + CLI and IDE transcript logs. Only conversations in the Antigravity CLI conversation store can be resumed natively with `agy --conversation <id>`; imported Antigravity IDE sessions are shown with their real messages and marked read-only.
+- **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + CLI and IDE transcript logs. Only conversations in the Antigravity CLI conversation store can be resumed natively with `agy --conversation <id>`. Imported Antigravity IDE sessions can't be resumed in place, so sending a message forks them into a **new Antigravity CLI session seeded with the conversation transcript as context** (trimmed to a safe budget); the original IDE history stays read-only. If the first forked run fails, the next attempt re-seeds the same context.
 - **Custom CLIs:** prompts are sent on stdin; history import is not available for custom commands.
 - **Token/context usage:** shown only when the connected CLI reports it.
 - **macOS DMG:** v0.1.0 is unsigned/not notarized and built for Apple Silicon; on first launch use Right-click → Open.

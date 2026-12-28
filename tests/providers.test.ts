@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildRunArgs, getDef, isAntigravityCliConversation } from "../electron/lib/providers";
+import { buildContinuationPrompt, shouldForkImported } from "../src/lib/continuation";
+import type { Message } from "../src/shared/types";
 
 test("antigravity prefers the current agy binary on PATH over the legacy install path", () => {
   const def = getDef("antigravity");
@@ -45,4 +47,44 @@ test("only conversations in the Antigravity CLI conversation store are considere
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("imported Antigravity sessions that aren't natively resumable can fork with context", () => {
+  assert.equal(shouldForkImported("antigravity", false), true);
+  assert.equal(shouldForkImported("antigravity", true), false);
+  assert.equal(shouldForkImported("aider", false), false);
+  assert.equal(shouldForkImported("opencode", true), false);
+});
+
+test("continuation prompt includes usable prior messages and the latest user message", () => {
+  const prior: Message[] = [
+    { id: "1", role: "user", content: "How does movie recommendation work?", createdAt: 1 },
+    { id: "2", role: "assistant", content: "It reads the first-row data from the recommendations endpoint.", createdAt: 2 },
+    { id: "3", role: "assistant", content: "⚠ Error: -p took --output-format as its prompt", createdAt: 3 },
+    { id: "4", role: "user", content: "Can we cache that response?", createdAt: 4 },
+  ];
+  const prompt = buildContinuationPrompt(prior, "Add a 5 minute cache.");
+  assert.ok(prompt);
+  assert.match(prompt!, /How does movie recommendation work\?/);
+  assert.match(prompt!, /reads the first-row data/);
+  assert.match(prompt!, /Can we cache that response\?/);
+  assert.doesNotMatch(prompt!, /took --output-format/);
+  assert.match(prompt!, /User's latest message:\nAdd a 5 minute cache\.$/);
+  assert.equal(buildContinuationPrompt([], "hello"), null);
+});
+
+test("continuation prompt trims older turns but keeps the newest context within budget", () => {
+  const prior: Message[] = [];
+  for (let i = 0; i < 40; i++) {
+    prior.push({ id: `u${i}`, role: "user", content: `old-user-${i} ${"x".repeat(40)}`, createdAt: i * 2 });
+    prior.push({ id: `a${i}`, role: "assistant", content: `old-assistant-${i} ${"y".repeat(40)}`, createdAt: i * 2 + 1 });
+  }
+  const prompt = buildContinuationPrompt(prior, "latest question", 1200);
+  assert.ok(prompt);
+  assert.match(prompt!, /\[Earlier conversation was trimmed for length\.\]/);
+  assert.match(prompt!, /old-user-39/);
+  assert.match(prompt!, /old-assistant-39/);
+  assert.doesNotMatch(prompt!, /old-user-0 /);
+  assert.match(prompt!, /User's latest message:\nlatest question$/);
+  assert.ok(prompt!.length < 2200, `prompt should stay bounded, got ${prompt!.length}`);
 });

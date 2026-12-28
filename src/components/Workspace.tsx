@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useActiveProvider, useActiveConversationRunning } from "@/lib/store";
+import { shouldForkImported } from "@/lib/continuation";
 import { Ms, ProviderLogo } from "./ProviderLogo";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
@@ -323,6 +324,9 @@ export function Workspace() {
   const readonlyReason = useMemo(() => {
     if (!provider) return null;
     if (meta && meta.source === "imported" && (!meta.resumable || !provider.capabilities.resume)) {
+      if (!meta.resumable && provider.capabilities.resume && shouldForkImported(provider.id, meta.resumable)) {
+        return null; // sending forks into a new CLI session with this transcript as context
+      }
       if (provider.capabilities.resume) {
         return `This imported ${provider.name} conversation is read-only — it isn't in ${provider.name}'s CLI resume store. Start a new chat to keep working with ${provider.name}.`;
       }
@@ -451,9 +455,11 @@ export function Workspace() {
               Imported from <strong>{provider.name}</strong> history · {importedMessageCount} messages
               {meta.resumable && provider.capabilities.resume
                 ? " — send a message to continue natively in the same CLI session."
-                : provider.capabilities.resume
-                  ? ` — read-only; this session isn't in ${provider.name}'s CLI resume store.`
-                  : " — read-only; this provider does not support resuming sessions."}
+                : provider.capabilities.resume && shouldForkImported(provider.id, meta.resumable)
+                  ? ` — read-only history; send a message to continue in a new ${provider.name} CLI session with this transcript as context.`
+                  : provider.capabilities.resume
+                    ? ` — read-only; this session isn't in ${provider.name}'s CLI resume store.`
+                    : " — read-only; this provider does not support resuming sessions."}
             </span>
           </div>
         </div>
