@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { Conversation, GitDiffMode, LocalConversation, Message, Project, ProviderId, ProviderStatus, RunEvent, RunOptions, TokenUsage, ToolCall } from "@/shared/types";
 import { bridge, hasBridge } from "./bridge";
 import { basename, truncate, uid } from "./format";
+import { buildContinuationPrompt, shouldForkImported } from "./continuation";
 
 export type View = "workspace" | "shell" | "history" | "projects" | "providers";
 export type Theme = "light" | "dark";
@@ -643,16 +644,19 @@ export const useApp = create<AppState>((set, get) => ({
     const cwd = state.activeConversationMeta?.projectPath || project?.directory || state.home || "";
     let convEntry: Conversation | null = state.activeConversationMeta;
 
-    // Imported historical sessions are read-only unless the provider supports safe continuation.
+    // Imported historical sessions are read-only unless the provider supports safe continuation
+    // (native resume with the same CLI session id, or forked context in a brand-new CLI session).
     if (convEntry && convEntry.source === "imported") {
-      if (!convEntry.resumable || !provider.capabilities.resume) {
+      const forkNewSession = shouldForkImported(providerId, convEntry.resumable);
+      if (!provider.capabilities.resume || (!convEntry.resumable && !forkNewSession)) {
         const reason = provider.capabilities.resume && !convEntry.resumable
           ? `it isn't in ${provider.name}'s CLI resume store`
           : "this provider does not support resuming sessions";
         state.pushToast(`This imported conversation is read-only — ${reason}.`, "error");
         return;
       }
-      // Fork into a local continuation anchored to the provider's native session id.
+      // Fork into a local continuation anchored to the provider's native session id, or into a
+      // fresh CLI session seeded with this transcript when the original session can't be resumed.
       const now = Date.now();
       const priorMessages: Message[] = convEntry.nativeId && providerId === "opencode"
         ? []
@@ -662,7 +666,7 @@ export const useApp = create<AppState>((set, get) => ({
       const local: LocalConversation = {
         id: `local:${uid("c")}`,
         providerId,
-        nativeId: convEntry.nativeId,
+        nativeId: forkNewSession ? null : convEntry.nativeId,
         title: convEntry.title,
         projectPath: convEntry.projectPath || cwd,
         model: state.composerModel || convEntry.model,
@@ -671,6 +675,9 @@ export const useApp = create<AppState>((set, get) => ({
         updatedAt: now,
         tokens: convEntry.tokens,
       };
+      if (forkNewSession) {
+        state.pushToast(`Continuing in a new ${provider.name} CLI session with this conversation's context.`, "info");
+      }
       convEntry = localToConversation(local);
     }
 
@@ -680,6 +687,9 @@ export const useApp = create<AppState>((set, get) => ({
     }
     if (convEntry.source !== "local" || !convEntry.local) return;
     const local = convEntry.local;
+    // New Antigravity sessions have no CLI session id yet: seed the first turn with prior local
+    // history so an imported IDE conversation (or a retried first turn) keeps its context.
+    const pendingSeed: Message[] = providerId === "antigravity" && !local.nativeId ? [...local.messages] : [];
 
     // If continuing a native session, do not replay historical messages as fresh prompt.
     const now = Date.now();
@@ -721,7 +731,7 @@ export const useApp = create<AppState>((set, get) => ({
     };
     const res = await b.run.start({
       providerId,
-      prompt: trimmed,
+      prompt: pendingSeed.length ? buildContinuationPrompt(pendingSeed, trimmed) ?? trimmed : trimmed,
       options,
       executable: provider.resolvedPath ?? undefined,
     });
