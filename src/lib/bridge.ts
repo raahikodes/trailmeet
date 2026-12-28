@@ -9,7 +9,7 @@ declare global {
 
 export const bridge = (): MultiagentBridge => {
   if (typeof window === "undefined" || !window.multiagent) {
-    throw new Error("MultiAgent bridge is only available inside the desktop app.");
+    throw new Error("Trailmeet bridge is only available inside the desktop app.");
   }
   return window.multiagent;
 };

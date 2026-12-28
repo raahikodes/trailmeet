@@ -1,169 +1,312 @@
-# MultiAgent — Unified AI Agent Workspace
+<p align="center">
+  <img src="docs/logo.svg" width="104" height="104" alt="Trailmeet logo — trails meeting at one point" />
+</p>
 
-A production-oriented desktop command center for **locally installed AI coding agent CLIs**. Instead of switching between terminal windows and separate apps, MultiAgent gives you one polished light/dark interface for OpenCode, Codex, Antigravity, Claude Code, Gemini CLI, Aider, Cursor CLI and any custom CLI you register — while preserving each tool's native authentication, configuration, capabilities and conversation history.
+<h1 align="center">Trailmeet</h1>
 
-> MultiAgent does **not** reimplement models or agent runtimes. It drives the real CLI binaries installed on your machine and reads their native history stores (read-only). The interface uses the original MultiAgent visual language (violet→cyan gradient accents, colored provider glyph tiles, soft elevated cards, right context panel open by default) adapted into a light theme, with a slim Slack-style **model icon rail** at the far left (vertical model icons + Add-CLI `+`), while the five section tabs (Chat, History, Projects, Agents, Shell) stay as the horizontal strip at the top of the resizable contextual sidebar.
+<p align="center">
+  <strong>Every local AI coding agent. One native desktop workspace.</strong><br />
+  Run <a href="#supported-agents">OpenCode, Codex, Claude Code, Antigravity, Gemini CLI, Aider and Cursor CLI</a> together — with their real auth, real history, real terminals, projects and Git.
+</p>
 
-![stack](https://img.shields.io/badge/Electron-45-47848F) ![stack](https://img.shields.io/badge/Next.js-16-black) ![stack](https://img.shields.io/badge/React-19-61dafb) ![stack](https://img.shields.io/badge/TypeScript-5-3178c6) ![stack](https://img.shields.io/badge/Tailwind-3-38bdf8)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2563eb.svg" alt="MIT License" /></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-111827.svg" alt="Platform: macOS Apple Silicon" />
+  <img src="https://img.shields.io/badge/Electron-45-47848F.svg" alt="Electron 45" />
+  <img src="https://img.shields.io/badge/Next.js-16-black.svg" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/React-19-149eca.svg" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5-3178c6.svg" alt="TypeScript 5" />
+  <a href="https://github.com/raahikodes/trailmeet/pulls"><img src="https://img.shields.io/badge/PRs-welcome-22c55e.svg" alt="PRs welcome" /></a>
+</p>
 
-## Design system — Multica style guide
+<p align="center">
+  <a href="https://github.com/raahikodes/trailmeet/releases/latest"><strong>Download for macOS</strong></a>
+  ·
+  <a href="#in-app-agent-setup">Set up an agent</a>
+  ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+  ·
+  <a href="https://github.com/raahikodes/trailmeet/issues">Issues</a>
+</p>
 
-The app adopts Multica's design tokens and UI conventions:
-- **Fonts**: `Inter Variable` for all UI/display/label text; `Geist Mono Variable` for code, paths, terminal and mono labels (both bundled locally for offline use).
-- **Icons**: `lucide-react` line icons (2px stroke) at Multica sizes — 16px standard (`size-4`), 15px compact actions, 14px inline/tree, 12–13px dense; provider brand logos at 14px in the rail (same as Multica's `h-3.5 w-3.5`).
-- **Color tokens**: Multica light palette — page canvas `oklch(98.8% 0 0)`, shell/sidebar `oklch(96.44% .0013 286.375)`, white surfaces, borders `oklch(92% .004 286.32)`, foreground `oklch(14.1% .005 285.823)`, muted `oklch(50.5% .016 285.938)`; primary buttons dark zinc `oklch(21% .006 285.885)`; brand blue `oklch(56.08% .1945 256.41)` for logo/focus accents; Multica success `oklch(55% .16 145)`, warning and destructive tokens.
-- **Radii & type scale**: 8px base controls/buttons, 12px cards, 4px chips; body 14/20, label 13/18, caption 12/16, micro 11/15; Inter 500/600 weights for labels and titles.
-- **Terminal**: zinc dark surface `oklch(21% .006 285.885)` (#27272a), Geist Mono, brand-blue prompt and Run action.
+---
 
-## UI layout (matched to multiagent_shell.html · multiagent_projects.html · multiagent_modern_workspace.html)
+**Trailmeet** is a free, open-source, local-first desktop workspace for developers who use multiple AI coding agent CLIs. Instead of juggling terminal tabs, separate chat apps and scattered provider histories, Trailmeet brings **local AI coding agents** into one native **macOS multi-agent workspace** — while keeping each CLI's own login, configuration, models and conversation history untouched.
 
-All three attached designs use the same Inter typography (Geist Mono for code), 44px top bar, 264px provider rail, 5-tab icon nav, right inspector card stack and light blue token set. The app follows them as-is:
+It is **not** another agent or model wrapper: Trailmeet drives the real `opencode`, `codex`, `agy`, `claude`, `gemini`, `aider` and `cursor-agent` binaries already installed on your machine. Your prompts run through the same CLIs and accounts you already pay for, and history import is **read-only**.
 
-### Top bar
-44px white bar: blue `layers` brand mark + **MultiAgent**, project + branch chip, green `N CLIs ready` pill; ghost actions search / sync / history / folder / hub / shell / divider / `dock_to_right` inspector toggle / add CLI. Native traffic lights are hidden until hover so the bar starts flush left like the mock.
+## Table of contents
 
-### Left rail (264px)
-- **Slim model icon rail (64px)**: vertical model icons in slightly rounded tiles (`11px` radius, subtle border/background like Multica), active tile, running dot / not-installed dot and tooltips (name, version); bottom `+` opens **Set up a new agent**. No horizontal model tabs or named model rows.
-- **Contextual sidebar** to its right keeps the original **horizontal 5-tab strip** (Chat, History, Projects, Agents, Shell) above the section content, remains drag-resizable, and collapses via the title-bar toggle or `⌘B` while the model icon rail stays visible.
-- 5-tab icon-only nav strip: Chat, History, Projects, Agents, Shell.
-- Contextual left rail per section: **Chat** shows the active agent’s chats (`<Agent> Chats`) as a flat list (chat name + last edited time); **Projects** shows the same **active agent’s chats** grouped by their real provider project with counts, a filter that also expands collapsed groups while searching, per-group collapse/expand (persisted in `localStorage`) and a collapse-all/expand-all toggle, with **all Multica agent workspaces grouped under one `Multica` group**; **History** shows `History Sources` across all providers (chat counts, install status); **Agents/Providers** shows provider-scoped history with filter + New session. Switching model icons updates both **Chat** and **Projects** for that agent. Sync footer on all non-shell views.
-- **Right-click menu** on any project heading or chat row: **Rename** (inline dialog, no `window.prompt`) and **Delete** (always asks for confirmation). Project aliases, chat title overrides and hidden chats are stored in workspace preferences (`projectAliases`, `conversationTitles`, `hiddenConversations`); provider history stores are never modified. Local chats are permanently removed from the local store; imported chats are hidden from MultiAgent (the original CLI history stays intact). Deleting a project group hides its chats and, when it is a registered workspace, unregisters that workspace (files on disk untouched).
-- The rail is **drag-resizable** (208–420px, edge handle, double-click resets to 264px, persisted in `preferences.sidebarWidth`) and collapse/expand is available from the title bar (`⌘B`) as well as the collapsed rail.
-- Shell mode: `OPENED TERMINALS` header + count + add button, live terminal rows (title, cwd, PID), footer `N shells active · /bin/zsh`.
+- [Download & install](#download--install)
+- [Screenshots](#screenshots)
+- [Why Trailmeet](#why-trailmeet)
+- [Features](#features)
+- [Supported agents](#supported-agents)
+- [In-app agent setup](#in-app-agent-setup)
+- [Quick start (from source)](#quick-start-from-source)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Architecture](#architecture)
+- [Testing](#testing)
+- [Contributing & branch protection](#contributing--branch-protection)
+- [Known limitations](#known-limitations)
+- [FAQ](#faq)
+- [License](#license)
+
+## Download & install
+
+**Latest release:** [Trailmeet v0.1.0 for macOS (Apple Silicon)](https://github.com/raahikodes/trailmeet/releases/latest/download/Trailmeet-0.1.0-arm64.dmg) · [All releases](https://github.com/raahikodes/trailmeet/releases)
+
+1. Download `Trailmeet-0.1.0-arm64.dmg`.
+2. Open the DMG and drag **Trailmeet** to **Applications**.
+3. The community build is unsigned and not notarized (no paid Apple Developer certificate yet), so on first launch:
+   - **Right-click → Open** `Trailmeet.app`, or
+   - run `xattr -dr com.apple.quarantine /Applications/Trailmeet.app` and open it normally.
+
+**Requirements**
+
+- macOS 13+ on Apple Silicon (M1 or newer) for the prebuilt DMG
+- At least one coding agent CLI installed — or install one from **Set up a new agent** inside Trailmeet
+- Git for the Source Control and diff features (optional for plain project folders)
+- Building from source: Node.js 20+ (22 recommended), npm and Git
+
+> Prefer another OS? Trailmeet is an Electron + Next.js app. Build from source with `npm run build && npm run dist` — Windows/Linux packaging is community-supported and not part of the v0.1.0 DMG.
+
+## Screenshots
+
+![Trailmeet workspace — Projects view with model icon rail, horizontal section tabs and Source Control inspector](docs/screenshots/trailmeet-workspace.png)
+
+<p align="center"><em>Projects grouped by real provider project, slim model icon rail, horizontal section tabs, right-hand inspector with Source Control.</em></p>
+
+![Trailmeet Set up a new agent modal — install CLI and sign in](docs/screenshots/trailmeet-agent-setup.png)
+
+<p align="center"><em>Set up a new agent without leaving the app: official install commands, live output, then native sign-in from a real terminal tab.</em></p>
+
+## Why Trailmeet
+
+- **Use your own agents and accounts.** Trailmeet never resells tokens, proxies prompts or stores API keys. Each CLI keeps its native auth and configuration.
+- **One workspace for every CLI.** Switch between agents in one click; chat, terminal, projects and Git stay in the same window.
+- **Real history, not a mock.** Import historical conversations read-only from OpenCode (SQLite), Codex (JSONL/zstd rollouts), Antigravity, Claude Code, Gemini CLI and Aider.
+- **Native real terminals.** Multi-PTY xterm.js panes with tabs, split view, quick-run chips and a styled zsh prompt.
+- **A complete Git workflow.** VS Code-style Source Control with staging (including hunk-level), commits, branches, remote sync, stashes, history and side-by-side diff review.
+- **Local-first and open source.** No telemetry, no account, MIT licensed. Your conversations and code stay on your machine.
+
+## Features
+
+### Workspace & navigation
+
+- **Slim model icon rail** (64px) with rounded icon tiles, active highlight, running/not-installed indicators, tooltips, and a `+` button to set up a new agent.
+- **Horizontal section tabs** in the contextual sidebar: **Chat**, **History**, **Projects**, **Agents** and **Shell**.
+- **Agent-scoped chats and projects:** switching the model icon updates the Chat and Projects lists for that agent. Projects are grouped by each provider's real project (e.g. OpenCode `project.worktree`), with counts, collapse/expand, collapse-all and a filter that expands collapsed groups while searching.
+- **Contextual History sources** across all agents and provider-scoped Agents history.
+- **Global search (`⌘K`):** actions, agents, registered and derived project groups, conversations across every provider, message contents and open terminals.
+- **Resizable, collapsible sidebar** (208–420px, persisted) and **light / dark theme** following the Multica design system (Inter Variable, Geist Mono, Lucide icons, zinc palette, brand blue).
 
 ### Chat workspace
-- Session header: title, rounded pill `opencode · v2.6.4`, icon-only **w-6 h-6** view switcher (Chat / Code Diff / Code Editor) without outer border (active white pill).
-- Empty state: 40px icon box, headline-lg `Start a session with OpenCode`, Material starter icons (`account_tree`, `bug_report`, `rate_review`, `add_circle`) in 2×2 chips.
-- Composer: modern card with model selector first in bottom toolbar, approvals/mode selector, `@file`, `/skill`, **previous / next prompt** (`turn_left` / `turn_right`) history buttons, context quota and send button.
-- Chat stream: user bubbles right aligned, agent header with 20px avatar, tool timeline with left border and check circles, reasoning blocks, markdown, diff card.
 
-### Shell workspace (terminal)
-- Real multi-terminal PTY workspace with mock styling: tab header (top blue border active tab, `+`), clear & split buttons, quick-run chips (`opencode`, `agy`, `git status`, `npm run build` from real package scripts), `pid · zsh 5.9`.
-- Dark inverse terminal card (`#213145`) with a **styled zsh prompt** (`~/path (branch*) $`), real command output and the mock's bottom `$ Type a command… [Run]` interactive bar.
-- First auto-opened shell runs real `opencode --version && agy --version` and `git status -s` on startup so it looks like the mock with live data.
-- Multiple terminals, tabs, close, split view, and persistence across views.
+- Provider tabs with model and approval/effort controls, attachments, `/skill`, prompt history and context usage.
+- Streaming Markdown responses with tool timeline, reasoning blocks and per-message diff cards.
+- Seamless **cross-agent handoff** (continue a conversation with another agent using explicit context) and side-by-side **agent compare** mode.
+- Import history conversations from supported CLIs; resume natively where the CLI exposes session resume.
 
-### Projects & Workspaces (matched to multiagent_projects.html, Git-optional)
-- Section header `Projects & Workspaces` + project count pill, Rescan and Add project buttons.
-- Project filter input + All / Git repos / Folders segments — projects are **not assumed to be code or Git repositories**.
-- Active workspace card adapts to the project type: Git repos show Branch + Working tree + View Diff; plain folders show Type “Local folder” and an Open Folder action instead of diff/git stats.
-- Projects 2-col grid (active highlight; Git branch chip for repos or a `Folder` pill + “Not a Git repository” for plain folders; clean/changed status only for repos; updated time; hover Edit/Remove); Add/Edit modal. The title-bar project chip only shows a branch for Git repos.
+### Projects & workspaces
 
-### Right inspector (304px, tabbed)
-The right panel has two dedicated tabs that preserve their state while switching:
-- **Context**: **Project & Workspace** (name/path; for Git repos branch + working tree, for plain folders Type “Local folder” + Version control “Not initialized”), **Context Usage** (tokens bar + model/provider), **Agent Activity**, **Execution Logs** in chat/projects views; **Shell Environment** and **Active Processes** in Shell view.
-- **Source Control** (VS Code-style, full-height panel; for a plain folder it shows a friendly Folder empty state with **Open Folder** and **Initialize Git** instead of an error):
-  - Header actions: refresh status, fetch, pull, push, synchronize, more actions.
-  - Repository row with Git pill and repository switcher when multiple projects are registered; current-branch row with branch dropdown (local + remote branches, switch, create, rename, delete).
-  - Multiline commit message (draft preserved per repository across tab/provider switches) with ✨ Generate (deterministic message from real staged changes), split **Commit** button + dropdown (Commit, Stage All & Commit, Commit & Push, Amend Last Commit), `⌘/Ctrl+Enter`, and validation hints.
-  - **Merge Conflicts** section with per-file Accept Current / Accept Incoming / Mark Resolved (confirmations before overwriting).
-  - **Staged Changes** and **Changes** grouped by directory with file icon, name, status `M/A/D/U/R/C`, hover actions Open / Discard / Stage / Unstage, stage-all / unstage-all / discard-all, and a right-click context menu.
-  - **Commits** with author, relative date and short SHA, clicking opens commit details in the main diff viewer, and “Load older commits” lazy pagination.
-  - Collapsible **Incoming Changes**, **Outgoing Changes**, **Stashes** (push with message, apply, pop, drop), **Branches**, **Tags**, **Remotes** sections plus a branch / ahead / behind status footer.
-  - Real-time updates via a debounced filesystem watcher (work tree + git dir, including linked worktrees) with no polling.
+- Projects can be any local folder or Git repository — code is not required and Git is optional.
+- Git repos show branch/working tree status and diff actions; plain folders show folder-aware UI and can optionally be initialized as Git repos from Source Control.
+- Multiple registered projects, per-project preferred agent, instructions, search and filters (All / Git repos / Folders).
 
-### Code Diff viewer & Editor
-- Dedicated **DiffViewer** opens in the main workspace for working tree, unstaged, staged, or commit diffs.
-- Side-by-side (split) and inline layouts, line numbers, green/red added/removed lines, hunk headers with **Stage Hunk / Unstage Hunk** partial-staging actions, file-level **Stage File / Unstage File**, and changed-file navigation (sidebar, file dropdown, previous/next buttons).
-- Handles new, deleted, renamed and binary files; large diffs render progressively (initial window + “Show more lines”) and are capped in the main process.
-- Commit details header shows subject, author, email, relative date and SHA; Editor opens any file, Save/Discard with `⌘S`, dirty badge.
+### Terminal / Shell
 
-## In-app agent setup (install + sign-in)
+- Real PTY sessions (`@lydell/node-pty`) rendered with xterm.js 6 on a zinc surface.
+- Multiple terminal tabs, split view, close/restart, quick-run chips from the active project's `package.json`, and a bottom quick command bar.
+- Styled zsh prompt via an isolated `ZDOTDIR` that still sources your `~/.zshrc`.
 
-The `+` button in the model rail (and the title-bar add button, Command palette “Set up new agent”, and `Install & set up` / `Sign in / setup` buttons in Providers) opens **Set up a new agent** (`AgentSetupModal.tsx`):
+### Source Control & diff viewer
 
-- Pick any built-in agent (OpenCode, Codex, Antigravity, Claude Code, Gemini, Aider, Cursor CLI); shows installed version / path / auth status / imported chat count.
-- **Step 1 — Install CLI:** choose a hard-coded official install method (install script, npm, Homebrew, pip/uv), preview/copy the command, and run it from within the app with live streamed output, a Cancel button and a 10-minute timeout.
-- **Step 2 — Sign in & verify:** launches the installed CLI’s native sign-in command in a real Shell terminal tab (or interactive first-run for agents that sign in on launch), explains env-key setups (e.g. Aider), and lets you Verify / Use the agent.
-- Re-checks detection when the modal regains focus or window focus returns.
-- **Safety:** the renderer only sends a provider id + method id; all commands are hard-coded in `electron/lib/installer.ts` (no shell execution of UI input). Installer processes run in their own process group so Cancel kills the whole tree, and all running installs are cancelled on quit.
+- Dedicated **Source Control** tab in the right inspector (Context / Source Control), alongside Project & Workspace, Context Usage, Agent Activity and Execution Logs.
+- Repository header with branch dropdown, repository switcher, refresh, fetch, pull, push, sync and more-actions menu.
+- Commit message box with `⌘/Ctrl+Enter`, validation hints, generated commit message from the actual staged diff, and commit options (Commit, Stage All & Commit, Commit & Push, Amend).
+- Directory-grouped Staged Changes, Changes and Merge Conflicts with hover actions, context menu, stage-all/unstage-all/discard-all and conflict resolution (ours/theirs/mark).
+- Collapsible Commits (paginated), Incoming/Outgoing changes, Stashes (push/apply/pop/drop), Branches (create/switch/rename/delete + remote tracking), Tags and Remotes.
+- **DiffViewer** in the main editor area: split and inline modes, line numbers, file navigation, progressive rendering for large files, commit details and per-hunk **Stage Hunk / Unstage Hunk**.
+- File-watching refresh (debounced, no polling loops) that detects external Git operations and branch changes.
 
-`npm run test:setup` runs 5 installer tests covering recipe coverage, unknown-provider rejection, stdout/stderr streaming, non-zero exit handling and cancellation.
+### Agent setup
 
-## Appearance
+- Install and sign in to new agent CLIs from inside Trailmeet — see [In-app agent setup](#in-app-agent-setup).
+- Providers dashboard with detection, executable path configuration, auth status, docs and logs; plus **Custom CLI** registration for any other ACP/stdio-style coding CLI.
 
-- **Light and dark themes** built on the Multica zinc token system: all surfaces, borders, text, brand blue, status/diff colors resolve through CSS variables, and `.dark` on `<html>` remaps them (with no flash on launch via a pre-paint script).
-- Toggle with the sun/moon button in the title bar, the command palette (`⌘K` → “Switch to dark mode”), or `⌘⇧L`. The choice is persisted in `preferences.theme`.
-- The left rail remembers which section you were in: opening a chat from **Projects** or **History** keeps that rail open and just shows the conversation in the main area.
+## Supported agents
 
-## Shortcuts
+| Agent | Binary | History import | Resume | In-app install | History format |
+| --- | --- | --- | --- | --- | --- |
+| **OpenCode** | `opencode` | ✅ | ✅ | ✅ curl / npm / brew | SQLite (`opencode.db`, sessions, parts, projects) |
+| **Codex** | `codex` | ✅ | ✅ | ✅ npm / brew | JSONL + zstd rollouts (`~/.codex/sessions`) |
+| **Google Antigravity** | `agy` | ✅ | ✅ | ✅ curl / brew cask | conversation summaries + transcripts |
+| **Claude Code** | `claude` | ✅ | ✅ | ✅ curl / npm | project JSONL transcripts |
+| **Gemini CLI** | `gemini` | ✅ | ✅ | ✅ npm | session JSON files |
+| **Aider** | `aider` | ✅ | — (read-only) | ✅ pip / uv | chat history markdown |
+| **Cursor CLI** | `cursor-agent` | — | ✅ | ✅ curl | no public history interface |
+| **Custom CLI** | your executable | — | — | register manually | prompt sent on stdin |
+
+All history import is **read-only**. Trailmeet never writes to a provider's own database/session files.
+
+## In-app agent setup
+
+Open **Set up a new agent** from the `+` at the bottom of the model rail, the title-bar add button, `⌘K → Set up new agent`, or the **Install & set up / Sign in / setup** buttons in **Agents**.
+
+1. Choose an agent — see detected version, executable path, auth status and imported chat count.
+2. **Install CLI** — choose one of the hard-coded official install methods (install script, npm, Homebrew, pip/uv), preview or copy the command, and run it with live streamed output, Cancel support and a 10-minute timeout.
+3. **Sign in & verify** — launches the CLI's native sign-in command in a real Shell terminal tab (or interactive first-run for agents that sign in on launch) and explains environment-key setups such as Aider. Re-detection runs when the modal or window regains focus; you can Verify or start using the agent.
+
+**Safety:** the renderer can only send a provider id and method id; every install command lives in `electron/lib/installer.ts`. Trailmeet never handles your credentials — sign-in happens inside the native CLI. Installer processes run in their own process group and are cancelled cleanly on Cancel or quit.
+
+## Quick start (from source)
+
+```bash
+git clone https://github.com/raahikodes/trailmeet.git
+cd trailmeet
+npm ci
+npm run dev            # Next.js dev server + Electron
+```
+
+Production build and local DMG:
+
+```bash
+npm run build          # static Next export + Electron main/preload bundles
+npm run start          # build + launch Electron
+npm run dist           # unsigned macOS DMG in release/
+```
+
+Useful checks:
+
+```bash
+npm run typecheck      # tsc --noEmit
+npm test               # Git integration tests + installer tests
+npm run test:git       # 17 tests against temporary real Git repositories
+npm run test:setup     # 5 installer recipe/streaming/cancel tests
+```
+
+Local workspace data (`workspace-store.json`) lives in Electron's `userData` directory: `~/Library/Application Support/Trailmeet` on macOS. Upgrading from the pre-rename MultiAgent build automatically copies the existing store to the new location on first launch.
+
+## Keyboard shortcuts
+
 | Shortcut | Action |
 | --- | --- |
-| `⌘K` | Global search: actions, agents, registered + derived project groups, conversations, message contents and open terminals |
+| `⌘K` | Global search / command palette |
 | `⌘N` | New session |
-| `⌘1`–`⌘8` | Switch provider tab |
-| `⌘B` | Collapse sidebar |
-| `⌘⇧B` | Toggle context panel |
-| `⌘`` ` | Toggle terminal |
-| `⌘⇧H` / `⌘⇧P` / `⌘⇧A` | History / Projects / Providers |
+| `⌘1`–`⌘8` | Switch agent model |
+| `⌘B` | Collapse / expand sidebar |
+| `⌘⇧B` | Toggle right inspector |
+| `⌘`` ` | Toggle Shell workspace |
+| `⌘⇧H` / `⌘⇧P` / `⌘⇧A` | History / Projects / Agents |
 | `⌘⇧L` | Toggle light / dark mode |
 | `⌘S` in editor | Save file |
 | `⌘⏎` in commit message | Commit staged changes |
-| `Esc` | Close modal / cancel running agent |
+| `Esc` | Close modal / menu / cancel running agent |
 
 ## Architecture
 
-```
+```text
 electron/
-  main.ts              Window, menus, IPC, custom-provider & file/diff handlers
+  main.ts              Window, menus, IPC, legacy data migration, custom providers, installer IPC
   preload.ts           contextBridge API (window.multiagent)
   lib/
-    providers.ts       Provider registry, dynamic custom defs, detection, native CLI arg builders
+    providers.ts       Provider registry, detection, capabilities, native CLI argv builders
+    history.ts         Read-only history adapters (OpenCode SQLite, Codex zstd, Antigravity, Claude, Gemini, Aider)
+    runner.ts          Streaming CLI execution manager: spawn, NDJSON parsing, tool events, cancel
     installer.ts       Hard-coded official install recipes + streamed spawn runner with cancel/timeout
-    history.ts         Read-only history adapters + normalized Conversation/Message model
-    runner.ts          CLI execution manager: spawn, NDJSON parsing, tool events, cancel, logs
-    terminal.ts        PTY sessions (node-pty + fallback)
-    git.ts             Async Git service: status, diff modes, staging/hunk staging, discard, commit,
-                       branches, fetch/pull/push/sync, history, commit details, stashes, tags, remotes, conflicts
-    gitWatch.ts        Debounced repository watcher (work tree + git dir, linked worktrees, no polling loops)
+    terminal.ts        Real PTY sessions (node-pty) + styled zsh prompt integration
+    git.ts             Async Git service: status, diffs, hunk staging, discard, commit, branches, sync, history,
+                       commit details, stashes, tags, remotes, conflict resolution, repo init
+    gitWatch.ts        Debounced work-tree + git-dir watcher (linked worktrees included)
     files.ts           File tree, project search, safe project file read/write
-    store.ts           JSON workspace store (projects, prefs, custom providers, local chats, logs)
+    store.ts           JSON workspace store (projects, preferences, custom providers, local chats, logs)
 src/
-  app/                 Next.js App Router + Tailwind design tokens + inlined fonts
+  app/                 Next.js App Router, Multica tokens, inlined Inter/Geist Mono fonts, SEO metadata
   components/          TitleBar, LeftRail, Workspace, Composer, InspectorPanel, SourceControlPanel,
-                       DiffViewer, HistoryView, ProjectsView, ProvidersView, ShellView, CommandPalette,
-                       CompareModal, HandoffModal, AddCliModal, AgentSetupModal, ProviderLogo
-  lib/store.ts         Zustand state, run-event pipeline, compare/handoff flows
+                       DiffViewer, AgentSetupModal, HistoryView, ProjectsView, ProvidersView, ShellView,
+                       CommandPalette, CompareModal, HandoffModal, AddCliModal, TrailmeetLogo, …
+  lib/                 Zustand store, bridge, formatting, project grouping, Git UI helpers
   shared/types.ts      Shared TypeScript contracts
+build/                 App icon source (SVG/PNG/ICNS)
+docs/                  Logo and screenshots for documentation
+tests/                 Node test suites for Git and installer behavior
 ```
 
-### Source Control / Git service (`electron/lib/git.ts` + IPC `git:*`)
-All commands run asynchronously through `child_process.execFile` with argv arrays (no shell, no arbitrary command execution), `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0` and friendly auth/network errors. Every IPC handler first verifies the directory is a **registered project** so the renderer cannot point git at an arbitrary path. Supported operations: state/repo detection, initializing Git in a plain project folder (`git:init`, confirmation in UI), `working | unstaged | staged | commit` diffs, stage/unstage (file or hunks via `git apply --cached [--reverse]` with a temp patch), discard file/all (with confirmation), commit/amend/stage-all, generated commit message from staged diff, branches (list/create/rename/switch/delete, remote tracking), fetch/pull/push/sync, paginated history, commit details, stashes, tags, remotes, conflict resolution (ours/theirs/mark) and repository watching. `npm run test:git` bundles and runs 17 integration tests against real temporary Git repositories (including push/pull with a bare remote, merge conflicts, partial staging, discard, stashes, error/auth handling and watcher behavior).
+### Design system
 
-### Native execution adapters
-| Provider | Run command | Resume mechanism |
-| --- | --- | --- |
-| OpenCode | `opencode run --format json [--model] [--file] [--auto] <prompt>` | `--session <id>` |
-| Codex | `codex exec --json [--model] <prompt>` | `codex exec --json resume <id>` |
-| Antigravity | `agy -p --output-format stream-json [--model] [--effort] [--mode] [--sandbox] <prompt>` | `--conversation <id>` |
-| Claude Code | `claude -p --output-format stream-json --verbose [--model] <prompt>` | `--resume <id>` |
-| Gemini CLI | `gemini -p --output-format stream-json [--model] <prompt>` | `--resume <id>` |
-| Aider | `aider --message <prompt> --no-auto-commits --yes [--model]` | not supported (read-only history) |
-| Cursor CLI | `cursor-agent -p --output-format stream-json [--model] <prompt>` | `--resume <id>` |
-| Custom CLI | configured executable, prompt on stdin | not supported |
+Trailmeet follows the Multica style guide: **Inter Variable** for UI text, **Geist Mono Variable** for code/mono labels, **Lucide** line icons at 14–16px, zinc surfaces with brand blue `oklch(56.08% 0.1945 256.41)`, 8–12px radii and a 44px title bar. Every surface, border, status and diff colour resolves through CSS variables so light and dark themes share one token set.
 
-### Honest limitations
-- **Cursor**: no public conversation history interface — import unavailable.
-- **Aider**: non-interactive sessions cannot be resumed — history read-only.
-- **Antigravity**: protobuf conversation DBs are never modified; import reads summaries + transcript logs.
-- Custom CLIs: prompt via stdin; history path is stored for reference but only built-in adapters import history.
-- Token/context usage appears only when the CLI reports it.
-- Authentication is inferred from presence of credential files; secrets are never logged or displayed.
-- Source Control does not manage worktrees/remotes mutations (add/remove remote, worktree add) from the UI; it operates on whatever repository/worktree is registered as the active project. Remote fetch/push rely on your system git credentials (no interactive prompt).
-- The generated commit message is a deterministic summary of the staged diff (changed files, status counts, +/- stats) — it never starts an agent session or network call on its own.
+### Security model
 
-## Development
+- No Trailmeet account, backend, telemetry or API-key storage.
+- Agent CLIs run as your local user with their own permissions and native approval modes.
+- Git IPC handlers verify that the directory is a registered project; paths are validated against traversal and commands are executed with argv arrays (never shell interpolation).
+- Installer commands are hard-coded per provider; renderer input cannot inject shell commands.
+
+## Testing
+
 ```bash
-npm install
-npm run dev       # Next.js dev server + Electron
-npm run build     # static Next export + Electron bundles
-npm start         # build and launch Electron
-npm run typecheck # tsc --noEmit
-npm run test:git  # Git service integration tests (temporary real repositories)
-npm run test:setup # Agent installer recipe / streaming / cancel tests
-npm run package   # electron-builder unpacked app
+npm run test:git   # 17/17 passing
+npm run test:setup # 5/5 passing
+npm run typecheck  # clean
 ```
-Workspace data lives in Electron `userData` (`~/Library/Application Support/multiagent/workspace-store.json`). Provider stores are only read.
+
+- **Git suite:** repository detection, modified/added/deleted/untracked/renamed files, staging/unstaging, partial hunk staging, commit/amend, history pagination, commit details, branches + remote tracking + detached HEAD, fetch/pull/push/sync with a bare remote, auth/network errors, merge conflicts + resolution, discard, stashes, tags/remotes, repository switching, repository init, filesystem watcher.
+- **Installer suite:** recipe coverage for all seven built-in agents, unknown-provider rejection, stdout/stderr streaming, non-zero exit handling, cancellation.
+
+## Contributing & branch protection
+
+Trailmeet is open for contributions under the [MIT License](LICENSE). Bug reports, docs fixes, new provider integrations and UI improvements are welcome.
+
+**`main` is protected for everyone, including maintainers:**
+
+- ❌ Direct pushes to `main` are blocked
+- ✅ Pull request required before merging
+- ✅ At least **1 approving review** required; stale reviews dismissed on new pushes
+- ✅ Required status check: **`verify`** (CI: typecheck + Git tests + installer tests + build)
+- ✅ All review conversations must be resolved
+- ❌ Force pushes and branch deletion are disabled on `main`
+
+**Workflow:** fork → branch (`feat/...` or `fix/...`) → make changes → run `npm run typecheck && npm test` → open a PR using the template → wait for `verify` CI and review → a maintainer merges.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md) (report vulnerabilities privately via GitHub Security Advisories).
+
+## Known limitations
+
+- **Cursor CLI:** no public conversation history interface — live sessions/resume only.
+- **Aider:** non-interactive sessions cannot be resumed — history is read-only.
+- **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + transcript logs.
+- **Custom CLIs:** prompts are sent on stdin; history import is not available for custom commands.
+- **Token/context usage:** shown only when the connected CLI reports it.
+- **macOS DMG:** v0.1.0 is unsigned/not notarized and built for Apple Silicon; on first launch use Right-click → Open.
+- **Auth detection:** inferred from provider credential files; secrets are never displayed or logged.
+- **Generated commit messages** are deterministic summaries of the staged diff — Trailmeet never starts an agent or network call on its own for them.
+- **Remote operations** use your system Git credentials (`GIT_TERMINAL_PROMPT=0`); interactive credential prompts are intentionally disabled.
+
+## FAQ
+
+**Is Trailmeet a fork of OpenCode, Codex, Claude Code or Antigravity?**  
+No. Trailmeet is an independent Electron desktop workspace that runs those CLIs as external programs. It does not bundle or replace them.
+
+**Does Trailmeet send my code or conversations anywhere?**  
+No. Trailmeet has no telemetry or cloud service. Prompts, history and code stay local; the agent CLIs you run contact their own model providers according to their configuration.
+
+**Which local AI coding agents does Trailmeet support?**  
+OpenCode, OpenAI Codex CLI, Google Antigravity CLI (`agy`), Anthropic Claude Code, Google Gemini CLI, Aider, Cursor CLI and any custom CLI executable.
+
+**Can I use Trailmeet without Git?**  
+Yes. Projects can be regular folders; Git source control and diffs are optional and folder-aware UI adapts automatically.
+
+**Can I push multiple coding agents in parallel?**  
+Trailmeet opens real terminal panes and runs each CLI as its own process; use the Compare mode to ask several agents the same prompt and the Shell tabs/split view for parallel runs. Worktree orchestration is left to the CLIs themselves so native behavior is preserved.
+
+**Why does macOS warn when opening the DMG?**  
+The v0.1.0 DMG is ad-hoc/unsigned because Apple Developer notarization requires a paid account. Right-click → Open, or clear the quarantine attribute as shown in [Download & install](#download--install).
+
+**How do I contribute or report a bug?**  
+Open an issue using the templates, or fork the repo and send a pull request. `main` requires a PR, passing `verify` CI and at least one approval — see [Contributing](#contributing--branch-protection).
 
 ## License
-MIT
+
+Trailmeet is released under the [MIT License](LICENSE). © Rahul Kumawat and Trailmeet contributors.

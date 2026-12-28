@@ -262,7 +262,7 @@ export function AgentSetupModal() {
               Set up a new agent
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant mt-0.5">
-              Install a coding agent CLI and sign in with its native flow — right from MultiAgent. {installedCount} of {rows.length} agents ready.
+              Install a coding agent CLI and sign in with its native flow — right from Trailmeet. {installedCount} of {rows.length} agents ready.
             </p>
           </div>
           <button
@@ -474,7 +474,7 @@ export function AgentSetupModal() {
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container disabled:opacity-40 font-label text-label-sm"
                           >
                             <Ms name="download" className="text-[14px]" />
-                            {selected.installed ? "Reinstall CLI" : "Install with MultiAgent"}
+                            {selected.installed ? "Reinstall CLI" : "Install with Trailmeet"}
                           </button>
                           <button type="button" onClick={openDocs} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-[12px]">
                             <Ms name="open_in_new" className="text-[13px]" /> Install docs
@@ -519,7 +519,7 @@ export function AgentSetupModal() {
                   </div>
                   <div className="p-3 flex flex-col gap-2.5">
                     <p className="font-body text-[12px] leading-relaxed text-light-on-surface-variant">
-                      {info.login?.hint ?? `Launch ${selected.name} in the Shell terminal to finish setup. Your credentials stay with the native CLI — MultiAgent never sees them.`}
+                      {info.login?.hint ?? `Launch ${selected.name} in the Shell terminal to finish setup. Your credentials stay with the native CLI — Trailmeet never sees them.`}
                     </p>
                     <div className="flex items-center gap-2 flex-wrap">
                       <button

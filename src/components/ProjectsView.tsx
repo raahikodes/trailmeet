@@ -286,7 +286,7 @@ export function ProjectsView() {
                             className="p-0.5 rounded text-light-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-light-error-container hover:text-light-error"
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Remove project "${p.name}" from MultiAgent? Files on disk are not touched.`)) removeProject(p.id);
+                              if (window.confirm(`Remove project "${p.name}" from Trailmeet? Files on disk are not touched.`)) removeProject(p.id);
                             }}
                           >
                             <Ms name="delete" className="text-[14px]" />
@@ -340,7 +340,7 @@ export function ProjectsView() {
                 <input
                   value={editing.name ?? ""}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
-                  placeholder="e.g. MultiAgent"
+                  placeholder="e.g. Trailmeet"
                   className="rounded bg-light-surface-container-lowest border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-2 focus:ring-light-primary/30 focus:border-light-primary"
                 />
               </label>

@@ -2,6 +2,7 @@
 
 import { useApp } from "@/lib/store";
 import { Ms } from "./ProviderLogo";
+import { TrailmeetLogo } from "./TrailmeetLogo";
 
 export function TitleBar() {
   const platform = useApp((s) => s.platform);
@@ -35,11 +36,9 @@ export function TitleBar() {
       className="h-11 border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag"
     >
       <div className="flex items-center gap-gutter-sm min-w-0 titlebar-no-drag">
-        <button type="button" className="flex items-center gap-gutter-sm shrink-0" onClick={() => setView("workspace")} title="MultiAgent home">
-          <span className="w-6 h-6 rounded-md bg-brand text-brand-foreground flex items-center justify-center">
-            <Ms name="layers" className="text-[15px]" />
-          </span>
-          <span className="font-title text-title-md text-light-on-surface">MultiAgent</span>
+        <button type="button" className="flex items-center gap-2 shrink-0" onClick={() => setView("workspace")} title="Trailmeet home">
+          <TrailmeetLogo className="w-6 h-6 shrink-0" />
+          <span className="font-title text-title-md text-light-on-surface tracking-[-0.01em]">Trailmeet</span>
         </button>
 
         <span className="text-light-outline-variant" aria-hidden="true">

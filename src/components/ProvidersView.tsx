@@ -308,7 +308,7 @@ export function ProvidersView() {
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant leading-relaxed">
             Each provider is an independent adapter with its own verified CLI invocation (stdin/stdout streaming, JSON/NDJSON where the CLI supports it) and its own read-only history reader. Providers that do not expose a public
-            history interface (Cursor) or resume mechanism (Aider) are marked accordingly — MultiAgent never fabricates history or writes to undocumented provider databases. Imported conversations keep their original provider session
+            history interface (Cursor) or resume mechanism (Aider) are marked accordingly — Trailmeet never fabricates history or writes to undocumented provider databases. Imported conversations keep their original provider session
             ID and raw metadata alongside a normalized message view.
           </p>
         </div>

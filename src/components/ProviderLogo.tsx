@@ -231,7 +231,7 @@ export function Ms({
   );
 }
 
-/** Provider brand logos (SVG, currentColor based) matching the MultiAgent mocks. */
+/** Provider brand logos (SVG, currentColor based) matching the Trailmeet mocks. */
 export function ProviderLogo({
   id,
   name,

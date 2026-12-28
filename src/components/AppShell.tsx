@@ -18,6 +18,7 @@ import { AgentSetupModal } from "./AgentSetupModal";
 import { Toasts } from "./Toasts";
 import { bridge, hasBridge } from "@/lib/bridge";
 import { Ms } from "./ProviderLogo";
+import { TrailmeetLogo } from "./TrailmeetLogo";
 
 export default function AppShell() {
   const ready = useApp((s) => s.ready);
@@ -138,10 +139,10 @@ export default function AppShell() {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-light-surface p-10">
         <div className="max-w-md text-center">
-          <div className="w-12 h-12 rounded bg-light-primary text-light-on-primary inline-flex items-center justify-center mb-4">
-            <Ms name="terminal" className="text-[24px]" />
+          <div className="inline-flex items-center justify-center mb-4">
+            <TrailmeetLogo className="w-12 h-12" />
           </div>
-          <h1 className="font-headline text-headline-lg text-light-on-surface mb-2">MultiAgent Desktop</h1>
+          <h1 className="font-headline text-headline-lg text-light-on-surface mb-2">Trailmeet Desktop</h1>
           <p className="font-body text-body-md text-light-on-surface-variant">
             This interface runs inside the Electron desktop shell. Start the app with <code>npm run dev</code> or <code>npm start</code> to connect to your local agent CLIs.
           </p>
@@ -160,7 +161,7 @@ export default function AppShell() {
             {!ready ? (
               <div className="flex-1 flex items-center justify-center gap-2 text-light-on-surface-variant font-body text-body-sm">
                 <Ms name="progress_activity" className="text-[20px] text-light-primary animate-spin" />
-                Starting MultiAgent workspace…
+                Starting Trailmeet workspace…
               </div>
             ) : (
               <div className="flex-1 flex min-h-0 min-w-0">

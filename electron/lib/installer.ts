@@ -51,7 +51,7 @@ const RECIPES: Partial<Record<ProviderId, SetupRecipe>> = {
       { id: "npm", label: "npm", command: "npm install -g @google/gemini-cli", description: "Requires Node.js / npm on PATH." },
     ],
     login: { args: [], label: "Launch Gemini & sign in", hint: "On first run choose Login with Google or enter a Gemini API key." },
-    hint: "Google now also offers Antigravity (agy) for individuals — you can use either agent in MultiAgent.",
+    hint: "Google now also offers Antigravity (agy) for individuals — you can use either agent in Trailmeet.",
   },
   aider: {
     methods: [

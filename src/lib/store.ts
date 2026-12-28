@@ -379,7 +379,7 @@ export const useApp = create<AppState>((set, get) => ({
     } catch (err) {
       console.error("[init] failed", err);
       set({ ready: true, providersLoading: false });
-      get().pushToast("Failed to initialize MultiAgent workspace", "error");
+      get().pushToast("Failed to initialize Trailmeet workspace", "error");
     }
   },
 

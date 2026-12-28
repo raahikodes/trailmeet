@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, clipboard } from "electron";
 import path from "node:path";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { ProviderId, RunEvent, RunOptions, LocalConversation, Project } from "../src/shared/types";
 import { PROVIDER_DEFS, detectProvider, getAllProviderDefs, getDef, gitInfo, gitFileDiffSummary, logFor, setCustomProviders } from "./lib/providers";
@@ -73,6 +73,30 @@ import {
 } from "./lib/terminal";
 import { expandHome } from "./lib/util";
 
+const APP_NAME = "Trailmeet";
+app.setName(APP_NAME);
+
+/**
+ * Trailmeet was formerly named MultiAgent. Carry over the existing local workspace store
+ * (projects, chats, preferences, custom CLIs) once, without touching the old directory.
+ */
+function migrateLegacyUserData() {
+  try {
+    const appData = app.getPath("appData");
+    const legacyDir = path.join(appData, "multiagent");
+    const currentDir = app.getPath("userData");
+    if (path.resolve(legacyDir) === path.resolve(currentDir)) return;
+    const legacyStore = path.join(legacyDir, "workspace-store.json");
+    const currentStore = path.join(currentDir, "workspace-store.json");
+    if (existsSync(legacyStore) && !existsSync(currentStore)) {
+      cpSync(legacyDir, currentDir, { recursive: true });
+    }
+  } catch (err) {
+    console.error("[migrate] failed to copy legacy workspace data", err);
+  }
+}
+migrateLegacyUserData();
+
 let mainWindow: BrowserWindow | null = null;
 
 function syncDefs() {
@@ -86,7 +110,7 @@ function createWindow() {
     minWidth: 1120,
     minHeight: 700,
     backgroundColor: "#F8FAFC",
-    title: "MultiAgent — Unified AI Agent Workspace",
+    title: "Trailmeet — Local AI Coding Agent Workspace",
     titleBarStyle: process.platform === "darwin" ? "customButtonsOnHover" : "default",
     trafficLightPosition: { x: 14, y: 14 },
     vibrancy: undefined,
@@ -623,7 +647,7 @@ function registerIpc() {
   ipcMain.handle("app:exportData", async (_e, data: string) => {
     if (!mainWindow) return null;
     const res = await dialog.showSaveDialog(mainWindow, {
-      defaultPath: path.join(homedir(), "Desktop", `multiagent-export-${Date.now()}.json`),
+      defaultPath: path.join(homedir(), "Desktop", `trailmeet-export-${Date.now()}.json`),
       filters: [{ name: "JSON", extensions: ["json"] }],
     });
     if (res.canceled || !res.filePath) return null;
@@ -644,20 +668,24 @@ if (!gotLock) {
   });
 
   app.whenReady().then(() => {
-    app.setName("MultiAgent");
+    app.setName(APP_NAME);
+    if (process.platform === "darwin" && app.dock) {
+      const devIcon = path.join(__dirname, "..", "build", "icon.png");
+      if (existsSync(devIcon)) app.dock.setIcon(devIcon);
+    }
     if (process.platform === "darwin") {
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([
           {
-            label: "MultiAgent",
+            label: "Trailmeet",
             submenu: [
-              { role: "about", label: "About MultiAgent" },
+              { role: "about", label: "About Trailmeet" },
               { type: "separator" },
-              { role: "hide", label: "Hide MultiAgent" },
+              { role: "hide", label: "Hide Trailmeet" },
               { role: "hideOthers" },
               { role: "unhide" },
               { type: "separator" },
-              { role: "quit", label: "Quit MultiAgent" },
+              { role: "quit", label: "Quit Trailmeet" },
             ],
           },
           { label: "Edit", submenu: [{ role: "undo" }, { role: "redo" }, { type: "separator" }, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }] },

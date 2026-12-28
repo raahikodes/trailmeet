@@ -7,7 +7,7 @@ import { augmentedPath, expandHome } from "./util";
 
 let zshIntegrationDir: string | null = null;
 
-/** Create an isolated ZDOTDIR that loads the user's ~/.zshrc and applies MultiAgent's prompt style. */
+/** Create an isolated ZDOTDIR that loads the user's ~/.zshrc and applies Trailmeet's prompt style. */
 function ensureZshIntegration(): string {
   if (zshIntegrationDir) return zshIntegrationDir;
   const dir = path.join(app.getPath("userData"), "shell-integration");
@@ -100,7 +100,7 @@ export function createTerminal(opts: {
     ...(opts.env ?? {}),
   };
 
-  // Style interactive zsh shells (MultiAgent managed prompt) while preserving the user's ~/.zshrc.
+  // Style interactive zsh shells (Trailmeet managed prompt) while preserving the user's ~/.zshrc.
   if (opts.kind === "shell" && process.platform !== "win32" && process.env.SHELL && process.env.SHELL.endsWith("zsh")) {
     try {
       env.ZDOTDIR = ensureZshIntegration();

@@ -298,7 +298,7 @@ export function LeftRail() {
     const isLocal = conv.source === "local" || conv.id.startsWith("local:");
     const ok = window.confirm(
       `Delete chat "${title}"?\n\n${
-        isLocal ? "This permanently deletes the local conversation." : "It will be hidden in MultiAgent. Your original history in the provider CLI is not modified."
+        isLocal ? "This permanently deletes the local conversation." : "It will be hidden in Trailmeet. Your original history in the provider CLI is not modified."
       }`,
     );
     if (!ok) return;
@@ -319,7 +319,7 @@ export function LeftRail() {
     const proj = projects.find((p) => p.directory === group.key);
     const count = items.length;
     const ok = window.confirm(
-      `Delete project "${group.name}"?\n\nThis removes ${count} chat${count === 1 ? "" : "s"} from MultiAgent${
+      `Delete project "${group.name}"?\n\nThis removes ${count} chat${count === 1 ? "" : "s"} from Trailmeet${
         proj ? ` and unregisters the workspace "${proj.name}"` : ""
       }.${proj ? " Files on disk are not touched." : ""} Original CLI history is not modified.`,
     );
@@ -823,8 +823,8 @@ export function LeftRail() {
             </div>
             <p className="font-body text-[11.5px] leading-snug text-light-on-surface-variant">
               {renameDialog.kind === "project"
-                ? "Changes the display name in MultiAgent. Folders and provider history are not modified."
-                : "Changes the display title in MultiAgent. The original provider history is not modified."}
+                ? "Changes the display name in Trailmeet. Folders and provider history are not modified."
+                : "Changes the display title in Trailmeet. The original provider history is not modified."}
             </p>
             <input
               autoFocus

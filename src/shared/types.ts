@@ -208,7 +208,7 @@ export interface AppStoreData {
     archived: Record<string, boolean>;
     /** Local display titles for chats (never rewrites provider history). */
     conversationTitles?: Record<string, string>;
-    /** Chats deleted/hidden inside MultiAgent (original CLI history stays untouched). */
+    /** Chats deleted/hidden inside Trailmeet (original CLI history stays untouched). */
     hiddenConversations?: Record<string, boolean>;
     /** Custom display names for project groups, keyed by group key/path. */
     projectAliases?: Record<string, string>;

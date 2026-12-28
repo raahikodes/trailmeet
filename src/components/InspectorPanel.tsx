@@ -288,7 +288,7 @@ export function InspectorPanel() {
                       >
                         <span className="flex items-center gap-1.5 min-w-0">
                           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${t.started && !t.exited ? "bg-success" : "bg-light-outline"}`} />
-                          <span className="font-mono text-mono-sm text-light-on-surface truncate">{t.kind === "agent" ? `${t.title}` : "zsh · MultiAgent"}</span>
+                          <span className="font-mono text-mono-sm text-light-on-surface truncate">{t.kind === "agent" ? `${t.title}` : "zsh · Trailmeet"}</span>
                         </span>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">pid {t.pid ?? "—"}</span>
                       </button>
