@@ -17,8 +17,9 @@
     "dist": "npm run build && electron-builder --mac dmg",
     "test:git": "node scripts/test-git.mjs",
     "test:setup": "node scripts/test-installer.mjs",
-    "test": "npm run test:git && npm run test:setup",
-    "dist:dir": "npm run build && electron-builder --dir"
+    "test": "npm run test:git && npm run test:setup && npm run test:providers",
+    "dist:dir": "npm run build && electron-builder --dir",
+    "test:providers": "node scripts/test-providers.mjs"
   },
   "dependencies": {
     "@lydell/node-pty": "^1.2.0-beta.19"

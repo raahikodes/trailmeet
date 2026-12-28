@@ -29,7 +29,7 @@ npm run dev          # Next.js dev server + Electron
 npm run typecheck    # TypeScript only
 npm run test:git     # Git service integration tests (temporary real repos)
 npm run test:setup   # Agent installer recipe/streaming/cancel tests
-npm test             # Both test suites
+npm test             # Git, installer and provider command test suites
 npm run build        # Static Next export + Electron bundles
 npm run dist         # Build unsigned macOS DMG into release/
 ```
