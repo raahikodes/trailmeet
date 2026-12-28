@@ -352,12 +352,6 @@ export function LeftRail() {
 
   const countForProvider = (id: ProviderId) => allChats.filter((c) => c.providerId === id).length;
 
-  const iconNavItems = [
-    { key: "workspace", icon: "home", label: "Chat", active: view === "workspace", onClick: () => setView("workspace") },
-    { key: "history", icon: "history", label: "History", active: view === "history", onClick: () => setView("history") },
-    { key: "projects", icon: "grid_view", label: "Projects", active: view === "projects", onClick: () => setView("projects") },
-  ];
-
   const navItems = [
     { key: "workspace", icon: "chat_bubble", label: "Chat", active: view === "workspace", onClick: () => setView("workspace") },
     { key: "history", icon: "history", label: "History", active: view === "history", onClick: () => setView("history") },
@@ -401,26 +395,6 @@ export function LeftRail() {
       {/* Slim icon rail — primary nav, vertical model switcher, add button (Slack-style) */}
       <div className="ma-icon-rail w-[64px] shrink-0 border-r border-light-outline-variant flex flex-col items-center min-h-0 select-none">
         <div className="flex-1 min-h-0 w-full flex flex-col items-center gap-1 py-2 overflow-y-auto">
-          <div className="flex flex-col items-center gap-1 shrink-0">
-            {iconNavItems.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                title={item.label}
-                aria-label={item.label}
-                aria-pressed={item.active}
-                onClick={item.onClick}
-                className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border transition-colors duration-state-change ease-state-change shrink-0 ${
-                  item.active
-                    ? "bg-light-surface-container border-light-outline-variant text-light-on-surface"
-                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container/60"
-                }`}
-              >
-                <Ms name={item.icon} className="text-[19px]" />
-              </button>
-            ))}
-          </div>
-          <div className="w-7 h-px bg-light-outline-variant my-1.5 shrink-0" aria-hidden="true" />
           {/* Models — vertical icon switcher */}
           <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col items-center gap-1">
             {providers.map((p) => {
@@ -467,6 +441,25 @@ export function LeftRail() {
           className="relative shrink-0 border-r border-light-outline-variant bg-light-surface-container-low flex flex-col min-h-0"
           style={{ width: sidebarWidth }}
         >
+      {/* 5-tab workspace nav strip (icon only, horizontal as before) */}
+      <nav aria-label="Sidebar sections" className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant grid grid-cols-5 gap-gutter-xs bg-light-surface-container-lowest shrink-0">
+        {navItems.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            title={item.label}
+            aria-label={item.label}
+            aria-pressed={item.active}
+            onClick={item.onClick}
+            className={`flex items-center justify-center py-1.5 rounded transition-colors duration-state-change ease-state-change ${
+              item.active ? "bg-light-surface-container-low text-light-on-surface" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
+            }`}
+          >
+            <Ms name={item.icon} className="text-[16px]" />
+          </button>
+        ))}
+      </nav>
+
       {view === "shell" ? (
         <>
           {/* Opened terminals header */}
