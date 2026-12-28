@@ -398,7 +398,7 @@ export function LeftRail() {
         </button>
         <div className="w-7 h-px bg-light-outline-variant my-1" />
         {providers.map((p) => {
-          const active = p.id === activeProvider && view !== "shell";
+          const active = p.id === activeProvider;
           const isRunning = running.some((r) => r.providerId === p.id);
           return (
             <button
@@ -438,12 +438,19 @@ export function LeftRail() {
       className="relative shrink-0 border-r border-light-outline-variant bg-light-surface-container-low flex flex-col min-h-0"
       style={{ width: sidebarWidth }}
     >
-      {/* Provider icon tabs + active summary */}
-      <div className="px-gutter-md py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest flex flex-col gap-gutter-sm">
-        <div id="provider-tablist" role="tablist" aria-label="CLI Providers" className="flex items-center justify-between gap-gutter-xs">
+      {/* Models — vertical list like Slack sidebar projects */}
+      <div className="px-gutter-sm pt-gutter-sm pb-gutter-xs border-b border-light-outline-variant bg-light-surface-container-lowest shrink-0">
+        <div className="flex items-center justify-between gap-2 px-1.5 pb-1">
+          <span className="font-label text-[10.5px] uppercase tracking-[0.08em] text-light-on-surface-variant">Models</span>
+          <span className="font-mono text-[10px] text-light-on-surface-variant tabular-nums truncate">
+            {providers.filter((p) => p.installed).length} of {providers.length} ready
+          </span>
+        </div>
+        <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col gap-0.5">
           {providers.map((p) => {
-            const active = p.id === activeProvider && view !== "shell";
+            const active = p.id === activeProvider;
             const isRunning = running.some((r) => r.providerId === p.id);
+            const versionLabel = p.version ? `v${p.version}` : p.installed ? "ready" : "not found";
             return (
               <button
                 key={p.id}
@@ -453,22 +460,27 @@ export function LeftRail() {
                 aria-label={p.name}
                 title={`${p.name} (${p.executable || "cli"}${p.version ? ` · v${p.version}` : ""})${p.installed ? "" : " — not installed"}`}
                 onClick={() => selectProvider(p.id)}
-                className={`relative inline-flex items-center justify-center w-6 h-6 rounded transition-colors duration-state-change ease-state-change shrink-0 ${
-                  active ? "bg-light-surface-container-low text-light-on-surface" : "text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface"
+                className={`group w-full flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-md text-left transition-colors duration-state-change ease-state-change shrink-0 border ${
+                  active
+                    ? "bg-light-surface-container border-light-outline-variant text-light-on-surface"
+                    : "border-transparent text-light-on-surface-variant hover:bg-light-surface-container/70 hover:text-light-on-surface"
                 }`}
               >
-                <ProviderLogo id={p.id} name={p.name} className="w-3.5 h-3.5" />
-                {isRunning && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-light-secondary" aria-hidden="true" />}
-                {!p.installed && !isRunning && <span className="absolute bottom-0.5 right-0.5 w-1 h-1 rounded-full bg-light-outline-variant" aria-hidden="true" />}
+                <span className="w-[18px] h-[18px] inline-flex items-center justify-center shrink-0">
+                  <ProviderLogo id={p.id} name={p.name} className="w-3.5 h-3.5" />
+                </span>
+                <span className={`font-label text-label-lg truncate flex-1 min-w-0 ${active ? "font-semibold text-light-on-surface" : ""}`}>{p.name}</span>
+                {isRunning ? (
+                  <span className="inline-flex items-center gap-1 shrink-0" title="Running">
+                    <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse" aria-hidden="true" />
+                    <span className="font-mono text-[10px] text-light-on-surface-variant tabular-nums">{versionLabel}</span>
+                  </span>
+                ) : (
+                  <span className={`font-mono text-[10px] tabular-nums shrink-0 ${p.installed ? "text-light-on-surface-variant" : "text-light-outline"}`}>{versionLabel}</span>
+                )}
               </button>
             );
           })}
-        </div>
-        <div className="flex items-center justify-between gap-gutter-sm">
-          <span className="font-label text-label-lg text-light-on-surface truncate">{provider?.name ?? "OpenCode"}</span>
-          <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums truncate">
-            {provider ? `${provider.executable?.split("/").pop() || provider.id}${provider.version ? ` · v${provider.version}` : provider.installed ? "" : " · not found"}` : ""}
-          </span>
         </div>
       </div>
 
