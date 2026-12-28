@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { ProviderId, RunEvent, RunOptions, LocalConversation, Project } from "../src/shared/types";
 import { PROVIDER_DEFS, detectProvider, getAllProviderDefs, getDef, gitInfo, gitFileDiffSummary, logFor, setCustomProviders } from "./lib/providers";
+import { cancelAllInstalls, cancelInstall, getProviderSetupInfo, hasSetupRecipe, startInstall } from "./lib/installer";
 import {
   getPackageScripts,
   listProjectTree,
@@ -216,6 +217,25 @@ function registerIpc() {
     }
     return status;
   });
+
+  ipcMain.handle("providers:setupInfo", () => {
+    syncDefs();
+    return getAllProviderDefs()
+      .filter((def) => hasSetupRecipe(def.id))
+      .map((def) => getProviderSetupInfo(def.id, def.docsUrl))
+      .filter(Boolean);
+  });
+
+  ipcMain.handle("providers:install", (_e, args: { providerId: ProviderId; methodId?: string }) => {
+    syncDefs();
+    const id = args?.providerId;
+    if (!id || !getDef(id) || getDef(id).custom) return { ok: false, error: "Unknown agent provider." };
+    return startInstall(id, args?.methodId, (event) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("providers:installEvent", event);
+    });
+  });
+
+  ipcMain.handle("providers:installCancel", (_e, runId: string) => cancelInstall(String(runId || "")));
 
   ipcMain.handle("providers:addCustom", async (_e, args: { name: string; executable: string; historyPath?: string }) => {
     const name = (args.name || "").trim();
@@ -660,6 +680,7 @@ if (!gotLock) {
   });
 
   app.on("before-quit", () => {
+    cancelAllInstalls();
     stopGitWatcher();
     killAllTerminals();
   });

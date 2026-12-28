@@ -49,6 +49,39 @@ export interface ProviderStatus {
   integrationLogs: string[];
 }
 
+export interface ProviderSetupMethod {
+  id: string;
+  label: string;
+  command: string;
+  description?: string;
+}
+
+export interface ProviderSetupLogin {
+  /** Args appended to the provider CLI for its native sign-in command. Empty means launch interactively. */
+  args: string[];
+  label: string;
+  hint?: string;
+}
+
+export interface ProviderSetupInfo {
+  providerId: ProviderId;
+  methods: ProviderSetupMethod[];
+  login?: ProviderSetupLogin;
+  hint?: string;
+  docsUrl?: string;
+}
+
+export interface ProviderInstallEvent {
+  runId: string;
+  providerId: ProviderId;
+  type: "chunk" | "done";
+  stream?: "stdout" | "stderr";
+  text?: string;
+  ok?: boolean;
+  code?: number | null;
+  error?: string;
+}
+
 export interface TokenUsage {
   input?: number;
   output?: number;

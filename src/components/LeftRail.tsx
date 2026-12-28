@@ -6,17 +6,7 @@ import { Ms, ProviderLogo } from "./ProviderLogo";
 import { basename, relativeTime, shortPath } from "@/lib/format";
 import { bridge, hasBridge } from "@/lib/bridge";
 import type { Conversation, ProviderId } from "@/shared/types";
-
-/**
- * Resolve the real project a conversation belongs to — mirrors how each provider groups its own
- * chats: registered workspace name if it is one of our projects, otherwise the provider project
- * folder (OpenCode project worktree, Codex cwd, Antigravity workspace folder, Claude cwd, …).
- */
-interface ProjectGroup {
-  key: string;
-  name: string;
-  items: Conversation[];
-}
+import { projectGroupFor, type ProjectGroup } from "@/lib/projectGroups";
 
 type SidebarContextMenu =
   | { x: number; y: number; kind: "project"; key: string; name: string; items: Conversation[] }
@@ -29,28 +19,6 @@ interface RenameDialogState {
   current: string;
   value: string;
   error?: string;
-}
-
-function projectGroupFor(
-  projectPath: string | null,
-  projects: { name: string; directory: string }[],
-  home: string,
-  aliases: Record<string, string> = {},
-): { key: string; name: string } {
-  const named = (key: string, fallback: string) => ({ key, name: (aliases[key] ?? "").trim() || fallback });
-  if (!projectPath) return named("__none__", "No project");
-  const clean = projectPath.replace(/\/+$/, "");
-  const proj = projects.find((p) => p.directory === clean);
-  if (proj) return { key: clean, name: proj.name };
-  // Multica agent workspaces (task chats and issue runs) all live under a workspace folder; group them together.
-  if (/\/multica_workspaces[^/]*\/[^/]+\/(?:task-|rks-)[^/]+/.test(clean)) return named("__multica__", "Multica");
-  if (clean === home.replace(/\/+$/, "")) return named(clean, "Home");
-  const parts = clean.split("/").filter(Boolean);
-  const base = parts[parts.length - 1] || clean;
-  // Generic task workdirs (outside Multica) share the folder name "workdir"; identify them by their task folder.
-  if (base === "workdir" && parts.length >= 2) return named(clean, parts[parts.length - 2]);
-  if (base === "workdir") return named(clean, "workdir");
-  return named(clean, base || clean);
 }
 
 export function LeftRail() {
@@ -191,26 +159,38 @@ export function LeftRail() {
     };
   }, [ctxMenu]);
 
+  const providerName = provider?.name ?? activeProvider;
   const sessions = conversations[activeProvider] ?? [];
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return sessions;
-    return sessions.filter((c) => `${c.title} ${c.projectPath ?? ""} ${c.preview ?? ""} ${c.model ?? ""}`.toLowerCase().includes(q));
-  }, [sessions, filter]);
+    return sessions.filter((c) => `${c.title} ${c.projectPath ?? ""} ${c.preview ?? ""} ${c.model ?? ""} ${providerName}`.toLowerCase().includes(q));
+  }, [sessions, filter, providerName]);
 
   const sortedChats = useMemo(() => [...allChats].sort((a, b) => b.updatedAt - a.updatedAt), [allChats]);
 
-  // Projects are scoped to the active agent: each provider has its own project list.
+  // Chats and projects are scoped to the active agent: switching agents changes both lists.
   const providerChats = useMemo(() => sortedChats.filter((c) => c.providerId === activeProvider), [sortedChats, activeProvider]);
+
+  const chatFilterHay = useCallback(
+    (c: Conversation) => {
+      const g = projectGroupFor(c.projectPath, projects, home, projectAliases);
+      return `${c.title} ${c.preview ?? ""} ${c.projectPath ?? ""} ${g.name} ${c.model ?? ""} ${providerName}`.toLowerCase();
+    },
+    [projects, home, projectAliases, providerName],
+  );
+
+  const chatChats = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return providerChats;
+    return providerChats.filter((c) => chatFilterHay(c).includes(q));
+  }, [providerChats, filter, chatFilterHay]);
 
   const projectChats = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return providerChats;
-    return providerChats.filter((c) => {
-      const g = projectGroupFor(c.projectPath, projects, home, projectAliases);
-      return `${c.title} ${c.preview ?? ""} ${c.projectPath ?? ""} ${g.name}`.toLowerCase().includes(q);
-    });
-  }, [providerChats, filter, projects, home, projectAliases]);
+    return providerChats.filter((c) => chatFilterHay(c).includes(q));
+  }, [providerChats, filter, chatFilterHay]);
 
   const chatsByProject = useMemo(() => {
     const map = new Map<string, ProjectGroup>();
@@ -232,7 +212,7 @@ export function LeftRail() {
     });
   };
 
-  const anyGroupExpanded = chatsByProject.some((g) => !collapsedGroups.has(g.key));
+  const anyGroupExpanded = chatsByProject.some((g) => Boolean(filter.trim()) || !collapsedGroups.has(g.key));
   const toggleAllGroups = () => {
     if (anyGroupExpanded) setCollapsedGroups(new Set(chatsByProject.map((g) => g.key)));
     else setCollapsedGroups(new Set());
@@ -409,13 +389,13 @@ export function LeftRail() {
                   aria-label={p.name}
                   title={`${p.name} — ${p.installed ? (p.version ? `v${p.version}` : "installed") : "not installed"}${isRunning ? " · running" : ""}${active ? " · active" : ""}`}
                   onClick={() => selectProvider(p.id)}
-                  className={`relative inline-flex items-center justify-center w-10 h-10 rounded-xl border transition-colors duration-state-change ease-state-change shrink-0 ${
+                  className={`relative inline-flex items-center justify-center w-10 h-10 rounded-[11px] border transition-all duration-state-change ease-state-change shrink-0 ${
                     active
-                      ? "bg-light-surface-container border-light-outline-variant text-light-on-surface"
-                      : "border-transparent text-light-on-surface hover:bg-light-surface-container/60"
+                      ? "bg-light-surface-container border-light-outline-variant text-light-on-surface shadow-sm"
+                      : "bg-light-surface-container-lowest border-light-outline-variant/60 text-light-on-surface hover:bg-light-surface-container hover:border-light-outline-variant"
                   }`}
                 >
-                  <ProviderLogo id={p.id} name={p.name} className={`w-[19px] h-[19px] ${active || p.installed ? "" : "opacity-50"}`} />
+                  <ProviderLogo id={p.id} name={p.name} className={`w-[18px] h-[18px] ${active || p.installed ? "" : "opacity-50"}`} />
                   {isRunning && <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-brand ring-2 ring-light-surface-container-low" aria-hidden="true" />}
                   {!p.installed && !isRunning && <span className="absolute bottom-1.5 right-1.5 w-1 h-1 rounded-full bg-light-outline" aria-hidden="true" />}
                 </button>
@@ -426,10 +406,10 @@ export function LeftRail() {
         <div className="shrink-0 py-2 border-t border-light-outline-variant w-full flex justify-center">
           <button
             type="button"
-            title="Add custom CLI"
-            aria-label="Add custom CLI"
-            onClick={() => useApp.getState().setAddCliOpen(true)}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container/60 transition-colors"
+            title="Set up a new agent"
+            aria-label="Set up a new agent"
+            onClick={() => useApp.getState().openAgentSetup()}
+            className="inline-flex items-center justify-center w-10 h-10 rounded-[11px] border border-light-outline-variant/60 bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container hover:border-light-outline-variant transition-colors"
           >
             <Ms name="add" className="text-[20px]" />
           </button>
@@ -451,8 +431,10 @@ export function LeftRail() {
             aria-label={item.label}
             aria-pressed={item.active}
             onClick={item.onClick}
-            className={`flex items-center justify-center py-1.5 rounded transition-colors duration-state-change ease-state-change ${
-              item.active ? "bg-light-surface-container-low text-light-on-surface" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
+            className={`flex items-center justify-center py-1.5 rounded-lg border transition-colors duration-state-change ease-state-change ${
+              item.active
+                ? "bg-light-surface-container-low border-light-outline-variant text-light-on-surface"
+                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
             }`}
           >
             <Ms name={item.icon} className="text-[16px]" />
@@ -520,7 +502,7 @@ export function LeftRail() {
         </>
       ) : view === "workspace" ? (
         <>
-          {/* CHAT: all chats across every provider — just title + last edited */}
+          {/* CHAT: chats for the active agent — title + last edited */}
           <div className="px-gutter-md pt-gutter-sm pb-gutter-sm border-b border-light-outline-variant flex flex-col gap-gutter-xs">
             <button
               type="button"
@@ -544,27 +526,25 @@ export function LeftRail() {
                 type="search"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter chats..."
+                placeholder={`Filter ${providerName} chats...`}
                 className="w-full pl-8 pr-gutter-sm py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-label-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary"
               />
             </label>
           </div>
 
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between">
-            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant">All Chats</span>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-              {filter.trim() ? `${sortedChats.filter((c) => `${c.title} ${c.preview ?? ""} ${c.projectPath ?? ""}`.toLowerCase().includes(filter.trim().toLowerCase())).length} / ${sortedChats.length}` : sortedChats.length}
+          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between gap-2">
+            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant truncate" title={`Chats for ${providerName}`}>
+              {providerName} Chats
+            </span>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">
+              {filter.trim() ? `${chatChats.length} / ${providerChats.length}` : providerChats.length}
             </span>
           </div>
 
           <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
-            {sortedChats
-              .filter((c) => {
-                const q = filter.trim().toLowerCase();
-                return !q || `${c.title} ${c.preview ?? ""} ${c.projectPath ?? ""}`.toLowerCase().includes(q);
-              })
-              .map((c) => renderChatRow(c))}
-            {sortedChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No chats yet.</p>}
+            {chatChats.map((c) => renderChatRow(c))}
+            {providerChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No {providerName} chats imported yet.</p>}
+            {providerChats.length > 0 && chatChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No chats match this filter.</p>}
           </div>
         </>
       ) : view === "projects" ? (
@@ -598,14 +578,14 @@ export function LeftRail() {
                 type="search"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter projects & chats..."
+                placeholder={`Filter ${providerName} projects & chats...`}
                 className="w-full pl-8 pr-gutter-sm py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-label-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary"
               />
             </label>
           </div>
           <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
             {chatsByProject.map((group) => {
-              const isCollapsed = collapsedGroups.has(group.key);
+              const isCollapsed = !filter.trim() && collapsedGroups.has(group.key);
               const groupTitle =
                 group.key === "__none__"
                   ? "No project"

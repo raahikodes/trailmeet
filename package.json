@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "package": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
-    "test:git": "node scripts/test-git.mjs"
+    "test:git": "node scripts/test-git.mjs",
+    "test:setup": "node scripts/test-installer.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist-mono": "^5.3.1",

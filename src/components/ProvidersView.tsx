@@ -29,6 +29,7 @@ export function ProvidersView() {
   const setAddCliOpen = useApp((s) => s.setAddCliOpen);
   const launchTerminal = useApp((s) => s.launchTerminal);
   const pushToast = useApp((s) => s.pushToast);
+  const openAgentSetup = useApp((s) => s.openAgentSetup);
   const activeProjectId = useApp((s) => s.activeProjectId);
   const projects = useApp((s) => s.projects);
 
@@ -204,6 +205,20 @@ export function ProvidersView() {
                     <Ms name={detecting === p.id ? "progress_activity" : "refresh"} className={`text-[15px] ${detecting === p.id ? "animate-spin" : ""}`} />
                     {p.installed ? "Verify" : "Detect"}
                   </button>
+                  {!p.custom && (
+                    <button
+                      type="button"
+                      onClick={() => openAgentSetup(p.id)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded font-label text-label-sm ${
+                        p.installed
+                          ? "border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low text-light-on-surface"
+                          : "bg-brand text-white hover:opacity-90"
+                      }`}
+                      title={p.installed ? "Sign in or reconfigure this agent with the in-app setup" : "Install this CLI and sign in from the app"}
+                    >
+                      <Ms name={p.installed ? "key" : "download"} className="text-[15px]" /> {p.installed ? "Sign in / setup" : "Install & set up"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

@@ -14,6 +14,7 @@ import { CommandPalette } from "./CommandPalette";
 import { CompareModal } from "./CompareModal";
 import { HandoffModal } from "./HandoffModal";
 import { AddCliModal } from "./AddCliModal";
+import { AgentSetupModal } from "./AgentSetupModal";
 import { Toasts } from "./Toasts";
 import { bridge, hasBridge } from "@/lib/bridge";
 import { Ms } from "./ProviderLogo";
@@ -25,6 +26,7 @@ export default function AppShell() {
   const compareOpen = useApp((s) => s.compare.open);
   const handoffOpen = useApp((s) => s.handoff.open);
   const addCliOpen = useApp((s) => s.addCliOpen);
+  const setupAgentOpen = useApp((s) => s.setupAgentOpen);
   const paletteOpen = useApp((s) => s.paletteOpen);
 
   const activeDirectory = useApp((s) => s.projects.find((p) => p.id === s.activeProjectId)?.directory ?? "");
@@ -58,6 +60,9 @@ export default function AppShell() {
           e.preventDefault();
         } else if (state.handoff.open) {
           state.closeHandoff();
+          e.preventDefault();
+        } else if (state.setupAgentOpen) {
+          state.closeAgentSetup();
           e.preventDefault();
         } else if (state.addCliOpen) {
           state.setAddCliOpen(false);
@@ -180,6 +185,7 @@ export default function AppShell() {
       {compareOpen && <CompareModal />}
       {handoffOpen && <HandoffModal />}
       {addCliOpen && <AddCliModal />}
+      {setupAgentOpen && <AgentSetupModal />}
       <Toasts />
     </div>
   );

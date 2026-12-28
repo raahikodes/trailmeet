@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { Ms, ProviderLogo } from "./ProviderLogo";
 import { relativeTime, truncate } from "@/lib/format";
+import { projectGroupFor } from "@/lib/projectGroups";
 import { bridge, hasBridge } from "@/lib/bridge";
 import type { Conversation, ProviderId } from "@/shared/types";
 
@@ -22,6 +23,10 @@ export function CommandPalette() {
   const setOpen = useApp((s) => s.setPaletteOpen);
   const providers = useApp((s) => s.providers);
   const projects = useApp((s) => s.projects);
+  const home = useApp((s) => s.home);
+  const projectAliases = useApp((s) => s.prefs.projectAliases ?? {});
+  const terminalTabs = useApp((s) => s.terminalTabs);
+  const setActiveTerminal = useApp((s) => s.setActiveTerminal);
   const openConversation = useApp((s) => s.openConversation);
   const setActiveProvider = useApp((s) => s.setActiveProvider);
   const setView = useApp((s) => s.setView);
@@ -90,7 +95,8 @@ export function CommandPalette() {
       { id: "act-projects", section: "Actions", title: "Open projects", sub: "Manage shared project workspaces", icon: <Ms name="folder_copy" className="text-[16px]" />, shortcut: "⌘⇧P", run: () => { setOpen(false); setView("projects"); } },
       { id: "act-providers", section: "Actions", title: "Open provider dashboard", sub: "Detect CLIs, verify auth, view capabilities", icon: <Ms name="hub" className="text-[16px]" />, shortcut: "⌘⇧A", run: () => { setOpen(false); setView("providers"); } },
       { id: "act-terminal", section: "Actions", title: "Open shell terminal", sub: "New interactive shell in the active project", icon: <Ms name="terminal" className="text-[16px]" />, shortcut: "⌘`", run: () => { setOpen(false); launchTerminal({ kind: "shell", cwd: useApp.getState().projects.find((p) => p.id === useApp.getState().activeProjectId)?.directory }); } },
-      { id: "act-addcli", section: "Actions", title: "Add CLI provider", sub: "Register another local agent CLI", icon: <Ms name="add" className="text-[16px]" />, run: () => { setOpen(false); useApp.getState().setAddCliOpen(true); } },
+      { id: "act-setup", section: "Actions", title: "Set up new agent", sub: "Install a CLI and sign in from the app", icon: <Ms name="download" className="text-[16px]" />, run: () => { setOpen(false); useApp.getState().openAgentSetup(); } },
+      { id: "act-addcli", section: "Actions", title: "Register custom CLI", sub: "Add another local agent CLI by executable", icon: <Ms name="add" className="text-[16px]" />, run: () => { setOpen(false); useApp.getState().setAddCliOpen(true); } },
       { id: "act-handoff", section: "Actions", title: "Handoff to another agent", sub: "Continue this conversation with explicit context", icon: <Ms name="swap_horiz" className="text-[16px]" />, run: () => { setOpen(false); useApp.getState().openHandoff(); } },
       { id: "act-compare", section: "Actions", title: "Compare agents", sub: "Ask multiple agents the same prompt side by side", icon: <Ms name="compare_arrows" className="text-[16px]" />, run: () => { setOpen(false); useApp.getState().openCompare(""); } },
       { id: "act-sidebar", section: "Actions", title: "Collapse sidebar", icon: <Ms name="menu_open" className="text-[16px]" />, shortcut: "⌘B", run: () => { setOpen(false); toggleSidebar(); } },
@@ -108,6 +114,7 @@ export function CommandPalette() {
     }));
 
     const projectList = projectHits ?? projects;
+    const registeredDirs = new Set(projectList.map((p: any) => p.directory));
     const projectItems: PaletteItem[] = projectList.map((p: any) => ({
       id: `proj-${p.id}`,
       section: "Projects",
@@ -117,8 +124,42 @@ export function CommandPalette() {
       run: () => { setOpen(false); setActiveProject(p.id); setView("workspace"); },
     }));
 
-    const convItems: PaletteItem[] = convs
-      .filter((c) => !q || c.title.toLowerCase().includes(q) || (c.preview ?? "").toLowerCase().includes(q) || (c.projectPath ?? "").toLowerCase().includes(q))
+    // Also search project groups derived from every imported chat (OpenCode worktrees, Codex dirs, Multica, …).
+    const derived = new Map<string, { key: string; name: string; count: number; providers: Set<string>; updatedAt: number }>();
+    for (const c of convs) {
+      const g = projectGroupFor(c.projectPath, projects, home, projectAliases);
+      if (g.key === "__none__" || registeredDirs.has(g.key)) continue;
+      const entry = derived.get(g.key) ?? { key: g.key, name: g.name, count: 0, providers: new Set<string>(), updatedAt: 0 };
+      entry.count++;
+      entry.providers.add(c.providerId);
+      entry.updatedAt = Math.max(entry.updatedAt, c.updatedAt);
+      derived.set(g.key, entry);
+    }
+    for (const d of [...derived.values()].sort((a, b) => b.updatedAt - a.updatedAt)) {
+      const agentNames = [...d.providers].map((pid) => providers.find((p) => p.id === pid)?.name ?? pid);
+      projectItems.push({
+        id: `group-${d.key}`,
+        section: "Projects",
+        title: d.name,
+        sub: `${d.count} chat${d.count === 1 ? "" : "s"} · ${agentNames.slice(0, 3).join(", ")}${agentNames.length > 3 ? ` +${agentNames.length - 3}` : ""}${agentNames.length > 1 ? " · multiple agents" : ""}`,
+        icon: <Ms name={d.key === "__multica__" ? "layers" : "folder"} className="text-[16px]" />,
+        run: () => {
+          setOpen(false);
+          const first = [...d.providers][0] as ProviderId | undefined;
+          if (first) setActiveProvider(first);
+          setView("projects");
+        },
+      });
+    }
+
+    const convMatches = convs.filter((c) => {
+      if (!q) return true;
+      const p = providers.find((x) => x.id === c.providerId);
+      const g = projectGroupFor(c.projectPath, projects, home, projectAliases);
+      const hay = `${c.title} ${c.preview ?? ""} ${c.projectPath ?? ""} ${g.name} ${c.model ?? ""} ${p?.name ?? c.providerId}`.toLowerCase();
+      return q.split(/\s+/).every((part) => hay.includes(part));
+    });
+    const convItems: PaletteItem[] = convMatches
       .slice(0, q ? 12 : 7)
       .map((c) => {
         const p = providers.find((x) => x.id === c.providerId);
@@ -144,12 +185,33 @@ export function CommandPalette() {
       };
     });
 
-    const filteredActions = q ? actions.filter((a) => a.title.toLowerCase().includes(q) || (a.sub ?? "").toLowerCase().includes(q)) : actions;
-    const filteredProviders = q ? providerItems.filter((a) => a.title.toLowerCase().includes(q) || (a.sub ?? "").toLowerCase().includes(q)) : providerItems;
-    const filteredProjects = q ? projectItems.filter((a) => a.title.toLowerCase().includes(q) || (a.sub ?? "").toLowerCase().includes(q)) : projectItems;
+    const terminalItems: PaletteItem[] = terminalTabs.map((t) => ({
+      id: `term-${t.id}`,
+      section: "Terminals",
+      title: t.title,
+      sub: `${t.kind === "agent" ? "Agent" : "Shell"} · ${t.cwd}${t.exited ? " · exited" : t.pid ? ` · pid ${t.pid}` : ""}`,
+      icon: <Ms name="terminal" className="text-[16px]" />,
+      run: () => {
+        setOpen(false);
+        setActiveTerminal(t.id);
+        setView("shell");
+      },
+    }));
 
-    return [...messageItems, ...convItems, ...filteredProjects, ...filteredProviders, ...filteredActions];
-  }, [query, convs, projectHits, projects, providers, messageHits]);
+    const matchesQuery = (a: PaletteItem) => {
+      if (!q) return true;
+      const hay = `${a.title} ${a.sub ?? ""}`.toLowerCase();
+      return q.split(/\s+/).every((part) => hay.includes(part));
+    };
+    const filteredActions = actions.filter(matchesQuery);
+    const filteredProviders = providerItems.filter(matchesQuery);
+    const filteredProjects = (q ? projectItems.filter(matchesQuery) : projectItems.slice(0, 12));
+    const filteredTerminals = q ? terminalItems.filter(matchesQuery) : terminalItems.slice(0, 5);
+
+    if (!q) return [...convItems, ...filteredTerminals, ...filteredProjects, ...filteredProviders, ...filteredActions];
+    // With an active query, direct matches (projects, agents, actions, terminals) come before message hits.
+    return [...filteredProjects, ...filteredProviders, ...filteredActions, ...filteredTerminals, ...convItems, ...messageItems];
+  }, [query, convs, projectHits, projects, providers, messageHits, home, projectAliases, terminalTabs]);
 
   useEffect(() => {
     setSelected(0);

@@ -166,6 +166,8 @@ interface AppState {
   diffViewMode: DiffViewMode;
   diffTarget: DiffTarget | null;
   addCliOpen: boolean;
+  setupAgentOpen: boolean;
+  setupAgentInitial: ProviderId | null;
 
   init: () => Promise<void>;
   setView: (v: View) => void;
@@ -210,6 +212,8 @@ interface AppState {
   openGitDiff: (target: DiffTarget) => void;
   openCodeFile: (file: string) => void;
   setAddCliOpen: (open: boolean) => void;
+  openAgentSetup: (providerId?: ProviderId) => void;
+  closeAgentSetup: () => void;
   addCustomProvider: (args: { name: string; executable: string; historyPath?: string }) => Promise<ProviderStatus | null>;
   removeCustomProvider: (id: ProviderId) => Promise<void>;
   pushToast: (message: string, kind?: Toast["kind"]) => void;
@@ -331,6 +335,8 @@ export const useApp = create<AppState>((set, get) => ({
   diffViewMode: "split",
   diffTarget: null,
   addCliOpen: false,
+  setupAgentOpen: false,
+  setupAgentInitial: null,
 
   init: async () => {
     if (!hasBridge()) return;
@@ -854,6 +860,8 @@ export const useApp = create<AppState>((set, get) => ({
       selectedEditFile: file,
     }),
   setAddCliOpen: (open) => set({ addCliOpen: open }),
+  openAgentSetup: (providerId) => set({ setupAgentOpen: true, setupAgentInitial: providerId ?? null }),
+  closeAgentSetup: () => set({ setupAgentOpen: false, setupAgentInitial: null }),
   addCustomProvider: async (args) => {
     if (!hasBridge()) return null;
     try {

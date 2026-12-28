@@ -15,6 +15,16 @@ const api = {
     refresh: () => ipcRenderer.invoke("statuses:refresh"),
     addCustom: (args: { name: string; executable: string; historyPath?: string }) => ipcRenderer.invoke("providers:addCustom", args),
     removeCustom: (id: string) => ipcRenderer.invoke("providers:removeCustom", id),
+    setupInfo: () => ipcRenderer.invoke("providers:setupInfo"),
+    install: (providerId: string, methodId?: string) => ipcRenderer.invoke("providers:install", { providerId, methodId }),
+    cancelInstall: (runId: string) => ipcRenderer.invoke("providers:installCancel", runId),
+    onInstallEvent: (cb: (event: any) => void) => {
+      const listener = (_e: unknown, event: any) => cb(event);
+      ipcRenderer.on("providers:installEvent", listener);
+      return () => {
+        ipcRenderer.removeListener("providers:installEvent", listener);
+      };
+    },
   },
   history: {
     list: (providerId: string, fresh = false) => ipcRenderer.invoke("history:list", { providerId, fresh }),

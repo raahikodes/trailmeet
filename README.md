@@ -23,10 +23,10 @@ All three attached designs use the same Inter typography (Geist Mono for code), 
 44px white bar: blue `layers` brand mark + **MultiAgent**, project + branch chip, green `N CLIs ready` pill; ghost actions search / sync / history / folder / hub / shell / divider / `dock_to_right` inspector toggle / add CLI. Native traffic lights are hidden until hover so the bar starts flush left like the mock.
 
 ### Left rail (264px)
-- **Slim model icon rail (64px)**: vertical model icons with active tile, running dot / not-installed dot and tooltips (name, version); bottom `+` opens Add CLI. No horizontal model tabs or named model rows.
+- **Slim model icon rail (64px)**: vertical model icons in slightly rounded tiles (`11px` radius, subtle border/background like Multica), active tile, running dot / not-installed dot and tooltips (name, version); bottom `+` opens **Set up a new agent**. No horizontal model tabs or named model rows.
 - **Contextual sidebar** to its right keeps the original **horizontal 5-tab strip** (Chat, History, Projects, Agents, Shell) above the section content, remains drag-resizable, and collapses via the title-bar toggle or `⌘B` while the model icon rail stays visible.
 - 5-tab icon-only nav strip: Chat, History, Projects, Agents, Shell.
-- Contextual left rail per section: **Chat** shows `All Chats` across every provider as a flat list (chat name + last edited time); **Projects** shows the **active agent’s chats** grouped by their real provider project with counts (switching agent tabs switches the project list), a filter, per-group collapse/expand (persisted in `localStorage`) and a collapse-all/expand-all toggle, with **all Multica agent workspaces grouped under one `Multica` group**; **History** shows `History Sources` (providers, chat counts, install status); **Agents/Providers** shows provider-scoped history with filter + New session. Sync footer on all non-shell views.
+- Contextual left rail per section: **Chat** shows the active agent’s chats (`<Agent> Chats`) as a flat list (chat name + last edited time); **Projects** shows the same **active agent’s chats** grouped by their real provider project with counts, a filter that also expands collapsed groups while searching, per-group collapse/expand (persisted in `localStorage`) and a collapse-all/expand-all toggle, with **all Multica agent workspaces grouped under one `Multica` group**; **History** shows `History Sources` across all providers (chat counts, install status); **Agents/Providers** shows provider-scoped history with filter + New session. Switching model icons updates both **Chat** and **Projects** for that agent. Sync footer on all non-shell views.
 - **Right-click menu** on any project heading or chat row: **Rename** (inline dialog, no `window.prompt`) and **Delete** (always asks for confirmation). Project aliases, chat title overrides and hidden chats are stored in workspace preferences (`projectAliases`, `conversationTitles`, `hiddenConversations`); provider history stores are never modified. Local chats are permanently removed from the local store; imported chats are hidden from MultiAgent (the original CLI history stays intact). Deleting a project group hides its chats and, when it is a registered workspace, unregisters that workspace (files on disk untouched).
 - The rail is **drag-resizable** (208–420px, edge handle, double-click resets to 264px, persisted in `preferences.sidebarWidth`) and collapse/expand is available from the title bar (`⌘B`) as well as the collapsed rail.
 - Shell mode: `OPENED TERMINALS` header + count + add button, live terminal rows (title, cwd, PID), footer `N shells active · /bin/zsh`.
@@ -68,6 +68,18 @@ The right panel has two dedicated tabs that preserve their state while switching
 - Handles new, deleted, renamed and binary files; large diffs render progressively (initial window + “Show more lines”) and are capped in the main process.
 - Commit details header shows subject, author, email, relative date and SHA; Editor opens any file, Save/Discard with `⌘S`, dirty badge.
 
+## In-app agent setup (install + sign-in)
+
+The `+` button in the model rail (and the title-bar add button, Command palette “Set up new agent”, and `Install & set up` / `Sign in / setup` buttons in Providers) opens **Set up a new agent** (`AgentSetupModal.tsx`):
+
+- Pick any built-in agent (OpenCode, Codex, Antigravity, Claude Code, Gemini, Aider, Cursor CLI); shows installed version / path / auth status / imported chat count.
+- **Step 1 — Install CLI:** choose a hard-coded official install method (install script, npm, Homebrew, pip/uv), preview/copy the command, and run it from within the app with live streamed output, a Cancel button and a 10-minute timeout.
+- **Step 2 — Sign in & verify:** launches the installed CLI’s native sign-in command in a real Shell terminal tab (or interactive first-run for agents that sign in on launch), explains env-key setups (e.g. Aider), and lets you Verify / Use the agent.
+- Re-checks detection when the modal regains focus or window focus returns.
+- **Safety:** the renderer only sends a provider id + method id; all commands are hard-coded in `electron/lib/installer.ts` (no shell execution of UI input). Installer processes run in their own process group so Cancel kills the whole tree, and all running installs are cancelled on quit.
+
+`npm run test:setup` runs 5 installer tests covering recipe coverage, unknown-provider rejection, stdout/stderr streaming, non-zero exit handling and cancellation.
+
 ## Appearance
 
 - **Light and dark themes** built on the Multica zinc token system: all surfaces, borders, text, brand blue, status/diff colors resolve through CSS variables, and `.dark` on `<html>` remaps them (with no flash on launch via a pre-paint script).
@@ -77,7 +89,7 @@ The right panel has two dedicated tabs that preserve their state while switching
 ## Shortcuts
 | Shortcut | Action |
 | --- | --- |
-| `⌘K` | Global search / command palette |
+| `⌘K` | Global search: actions, agents, registered + derived project groups, conversations, message contents and open terminals |
 | `⌘N` | New session |
 | `⌘1`–`⌘8` | Switch provider tab |
 | `⌘B` | Collapse sidebar |
@@ -97,6 +109,7 @@ electron/
   preload.ts           contextBridge API (window.multiagent)
   lib/
     providers.ts       Provider registry, dynamic custom defs, detection, native CLI arg builders
+    installer.ts       Hard-coded official install recipes + streamed spawn runner with cancel/timeout
     history.ts         Read-only history adapters + normalized Conversation/Message model
     runner.ts          CLI execution manager: spawn, NDJSON parsing, tool events, cancel, logs
     terminal.ts        PTY sessions (node-pty + fallback)
@@ -109,7 +122,7 @@ src/
   app/                 Next.js App Router + Tailwind design tokens + inlined fonts
   components/          TitleBar, LeftRail, Workspace, Composer, InspectorPanel, SourceControlPanel,
                        DiffViewer, HistoryView, ProjectsView, ProvidersView, ShellView, CommandPalette,
-                       CompareModal, HandoffModal, AddCliModal, ProviderLogo
+                       CompareModal, HandoffModal, AddCliModal, AgentSetupModal, ProviderLogo
   lib/store.ts         Zustand state, run-event pipeline, compare/handoff flows
   shared/types.ts      Shared TypeScript contracts
 ```
@@ -147,6 +160,7 @@ npm run build     # static Next export + Electron bundles
 npm start         # build and launch Electron
 npm run typecheck # tsc --noEmit
 npm run test:git  # Git service integration tests (temporary real repositories)
+npm run test:setup # Agent installer recipe / streaming / cancel tests
 npm run package   # electron-builder unpacked app
 ```
 Workspace data lives in Electron `userData` (`~/Library/Application Support/multiagent/workspace-store.json`). Provider stores are only read.

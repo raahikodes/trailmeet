@@ -14,7 +14,7 @@ export function TitleBar() {
   const setView = useApp((s) => s.setView);
   const setPaletteOpen = useApp((s) => s.setPaletteOpen);
   const refreshProviders = useApp((s) => s.refreshProviders);
-  const setAddCliOpen = useApp((s) => s.setAddCliOpen);
+  const openAgentSetup = useApp((s) => s.openAgentSetup);
   const toggleRightPanel = useApp((s) => s.toggleRightPanel);
   const toggleTerminal = useApp((s) => s.toggleTerminal);
   const toggleSidebar = useApp((s) => s.toggleSidebar);
@@ -128,9 +128,9 @@ export function TitleBar() {
         </button>
         <button
           type="button"
-          title="Add custom CLI"
-          aria-label="Add custom CLI"
-          onClick={() => setAddCliOpen(true)}
+          title="Set up a new agent"
+          aria-label="Set up a new agent"
+          onClick={() => openAgentSetup()}
           className={`${smallBtn} bg-light-surface-container text-light-on-surface hover:bg-light-surface-container-high`}
         >
           <Ms name="add" className="text-[15px]" />
