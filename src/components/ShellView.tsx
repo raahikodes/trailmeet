@@ -101,22 +101,6 @@ function TerminalInstance({ tab, visible }: { tab: TerminalTab; visible: boolean
       const st = useApp.getState();
       st.markTerminalStarted(tab.id, { pid: res.pid ?? undefined, shell: st.shellInfo.shell });
 
-      if (tab.bootstrap && tab.kind === "shell") {
-        const bins = st.providers
-          .filter((p) => p.installed)
-          .slice(0, 2)
-          .map((p) => (p.id === "antigravity" ? "agy" : p.executable?.split("/").pop() || p.id))
-          .filter(Boolean);
-        const timers: ReturnType<typeof setTimeout>[] = [];
-        const send = (data: string) => {
-          if (!disposed) bridge().terminal.write(tab.id, data);
-        };
-        timers.push(setTimeout(() => send("\x15clear\r"), 850));
-        if (bins.length) timers.push(setTimeout(() => send(`${bins.join(" --version && ")} --version\r`), 1500));
-        timers.push(setTimeout(() => send("git status -s\r"), 2900));
-        cleanups.push(() => timers.forEach(clearTimeout));
-      }
-
       const offData = bridge().terminal.onData(({ id, data }) => {
         if (id === tab.id && term) term.write(data);
       });
@@ -198,6 +182,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
   const providers = useApp((s) => s.providers);
   const projects = useApp((s) => s.projects);
   const activeProjectId = useApp((s) => s.activeProjectId);
+  const home = useApp((s) => s.home);
   const shellInfo = useApp((s) => s.shellInfo);
   const launchTerminal = useApp((s) => s.launchTerminal);
   const setActiveTerminal = useApp((s) => s.setActiveTerminal);
@@ -211,13 +196,13 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
   const project = projects.find((p) => p.id === activeProjectId);
   const directory = project?.directory || "";
 
-  // Open one real shell automatically the first time the Shell view is shown.
+  // Open one real login shell at the global home directory the first time the Shell view is shown.
   useEffect(() => {
     if (viewActive && tabs.length === 0 && !autoLaunched.current) {
       autoLaunched.current = true;
-      launchTerminal({ kind: "shell", cwd: directory || undefined, bootstrap: true });
+      launchTerminal({ kind: "shell", cwd: home || undefined });
     }
-  }, [viewActive, tabs.length, directory, launchTerminal]);
+  }, [viewActive, tabs.length, home, launchTerminal]);
 
   useEffect(() => {
     if (!viewActive || !directory || !hasBridge()) return;
@@ -233,15 +218,18 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
 
   const quickRuns = useMemo(() => {
     const items: { label: string; cmd: string }[] = [];
+    const shQuote = (value: string) => `"${value.replace(/(["\\$`])/g, "\\$1")}"`;
+    // Project-aware quick commands run in a subshell so the global terminal stays at its current directory.
+    const inProject = (cmd: string) => (directory ? `(cd ${shQuote(directory)} && ${cmd})` : cmd);
     for (const p of installedAgents) {
       const bin = p.id === "antigravity" ? "agy" : p.executable?.split("/").pop() || p.id;
       items.push({ label: bin, cmd: `${bin} --version` });
     }
-    items.push({ label: "git status", cmd: "git status -s" });
-    if (scripts.includes("test")) items.push({ label: "npm test", cmd: "npm test" });
-    else if (scripts.includes("build")) items.push({ label: "npm run build", cmd: "npm run build" });
+    items.push({ label: "git status", cmd: inProject("git status -s") });
+    if (scripts.includes("test")) items.push({ label: "npm test", cmd: inProject("npm test") });
+    else if (scripts.includes("build")) items.push({ label: "npm run build", cmd: inProject("npm run build") });
     return items;
-  }, [installedAgents, scripts]);
+  }, [installedAgents, scripts, directory]);
 
   const writeToActive = (data: string) => {
     if (!activeTab) return;
@@ -374,7 +362,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
             <p className="font-body text-body-sm">No terminals open.</p>
             <button
               type="button"
-              onClick={() => launchTerminal({ kind: "shell", cwd: directory || undefined })}
+              onClick={() => launchTerminal({ kind: "shell" })}
               className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg"
             >
               <Ms name="add" className="text-[15px]" /> New terminal

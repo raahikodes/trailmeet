@@ -81,12 +81,20 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 
 <p align="center"><em>Set up a new agent without leaving the app: official install commands, live output, then native sign-in from a real terminal tab.</em></p>
 
+![Trailmeet Shell — normal login zsh at home with the new trail-A logo](docs/screenshots/trailmeet-terminal.png)
+
+<p align="center"><em>Shell opens a normal login terminal at your global home directory (<code>~</code>) with your own prompt — no forced project folder and no auto-typed commands.</em></p>
+
+![Antigravity imported chat history with read-only banner](docs/screenshots/trailmeet-antigravity-history.png)
+
+<p align="center"><em>Antigravity history imported from CLI or IDE stores: readable messages, accurate counts, and a clear read-only notice for IDE sessions that aren't in the CLI resume store.</em></p>
+
 ## Why Trailmeet
 
 - **Use your own agents and accounts.** Trailmeet never resells tokens, proxies prompts or stores API keys. Each CLI keeps its native auth and configuration.
 - **One workspace for every CLI.** Switch between agents in one click; chat, terminal, projects and Git stay in the same window.
 - **Real history, not a mock.** Import historical conversations read-only from OpenCode (SQLite), Codex (JSONL/zstd rollouts), Antigravity, Claude Code, Gemini CLI and Aider.
-- **Native real terminals.** Multi-PTY xterm.js panes with tabs, split view, quick-run chips and a styled zsh prompt.
+- **Native real terminals.** Multi-PTY xterm.js panes with tabs and split view that launch a normal login shell in your home directory (`~`) with your own `~/.zshrc` prompt — plus optional "open terminal here" for any project, quick-run chips and a bottom command bar.
 - **A complete Git workflow.** VS Code-style Source Control with staging (including hunk-level), commits, branches, remote sync, stashes, history and side-by-side diff review.
 - **Local-first and open source.** No telemetry, no account, MIT licensed. Your conversations and code stay on your machine.
 
@@ -117,8 +125,9 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 ### Terminal / Shell
 
 - Real PTY sessions (`@lydell/node-pty`) rendered with xterm.js 6 on a zinc surface.
+- Global Shell tabs open a normal login shell at your home directory (`~`) using your real shell configuration and prompt (no injected `ZDOTDIR`) — no project folder is forced and no startup commands are auto-typed.
 - Multiple terminal tabs, split view, close/restart, quick-run chips from the active project's `package.json`, and a bottom quick command bar.
-- Styled zsh prompt via an isolated `ZDOTDIR` that still sources your `~/.zshrc`.
+- Projects can still open a shell pinned to that project folder explicitly via "Open terminal here".
 
 ### Source Control & diff viewer
 
@@ -141,7 +150,7 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 | --- | --- | --- | --- | --- | --- |
 | **OpenCode** | `opencode` | ✅ | ✅ | ✅ curl / npm / brew | SQLite (`opencode.db`, sessions, parts, projects) |
 | **Codex** | `codex` | ✅ | ✅ | ✅ npm / brew | JSONL + zstd rollouts (`~/.codex/sessions`) |
-| **Google Antigravity** | `agy` | ✅ | ✅ | ✅ curl / brew cask | conversation summaries + transcripts |
+| **Google Antigravity** | `agy` | ✅ CLI + IDE | ✅ CLI sessions only | ✅ curl / brew cask | conversation summaries + CLI/IDE transcripts |
 | **Claude Code** | `claude` | ✅ | ✅ | ✅ curl / npm | project JSONL transcripts |
 | **Gemini CLI** | `gemini` | ✅ | ✅ | ✅ npm | session JSON files |
 | **Aider** | `aider` | ✅ | — (read-only) | ✅ pip / uv | chat history markdown |
@@ -181,9 +190,10 @@ Useful checks:
 
 ```bash
 npm run typecheck      # tsc --noEmit
-npm test               # Git integration tests + installer tests
+npm test               # Git + installer + provider command tests
 npm run test:git       # 17 tests against temporary real Git repositories
 npm run test:setup     # 5 installer recipe/streaming/cancel tests
+npm run test:providers # 3 provider CLI argument tests (Antigravity -p= prompt)
 ```
 
 Local workspace data (`workspace-store.json`) lives in Electron's `userData` directory: `~/Library/Application Support/Trailmeet` on macOS. Upgrading from the pre-rename MultiAgent build automatically copies the existing store to the new location on first launch.
@@ -247,13 +257,15 @@ Trailmeet follows the Multica style guide: **Inter Variable** for UI text, **Gei
 ## Testing
 
 ```bash
-npm run test:git   # 17/17 passing
-npm run test:setup # 5/5 passing
-npm run typecheck  # clean
+npm run test:git       # 17/17 passing
+npm run test:setup     # 5/5 passing
+npm run test:providers # 3/3 passing
+npm run typecheck      # clean
 ```
 
 - **Git suite:** repository detection, modified/added/deleted/untracked/renamed files, staging/unstaging, partial hunk staging, commit/amend, history pagination, commit details, branches + remote tracking + detached HEAD, fetch/pull/push/sync with a bare remote, auth/network errors, merge conflicts + resolution, discard, stashes, tags/remotes, repository switching, repository init, filesystem watcher.
 - **Installer suite:** recipe coverage for all seven built-in agents, unknown-provider rejection, stdout/stderr streaming, non-zero exit handling, cancellation.
+- **Provider suite:** Antigravity binary preference and CLI argument shape (`--output-format stream-json` before an attached `-p=<prompt>`, with `--conversation` resume support).
 
 ## Contributing & branch protection
 
@@ -276,7 +288,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 - **Cursor CLI:** no public conversation history interface — live sessions/resume only.
 - **Aider:** non-interactive sessions cannot be resumed — history is read-only.
-- **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + transcript logs.
+- **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + CLI and IDE transcript logs. Only conversations in the Antigravity CLI conversation store can be resumed natively with `agy --conversation <id>`; imported Antigravity IDE sessions are shown with their real messages and marked read-only.
 - **Custom CLIs:** prompts are sent on stdin; history import is not available for custom commands.
 - **Token/context usage:** shown only when the connected CLI reports it.
 - **macOS DMG:** v0.1.0 is unsigned/not notarized and built for Apple Silicon; on first launch use Right-click → Open.

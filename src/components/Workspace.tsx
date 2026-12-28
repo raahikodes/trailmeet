@@ -323,11 +323,15 @@ export function Workspace() {
   const readonlyReason = useMemo(() => {
     if (!provider) return null;
     if (meta && meta.source === "imported" && (!meta.resumable || !provider.capabilities.resume)) {
+      if (provider.capabilities.resume) {
+        return `This imported ${provider.name} conversation is read-only — it isn't in ${provider.name}'s CLI resume store. Start a new chat to keep working with ${provider.name}.`;
+      }
       return "This historical conversation is read-only — this provider does not expose session resume through its CLI.";
     }
     return null;
   }, [meta, provider]);
 
+  const importedMessageCount = !messagesLoading && messages.length > 0 ? messages.length : meta?.messageCount ?? 0;
   const lastAssistantId = useMemo(() => [...messages].reverse().find((m) => m.role === "assistant")?.id, [messages]);
   const streamingMessageId = isRunning ? lastAssistantId : null;
 
@@ -444,10 +448,12 @@ export function Workspace() {
           <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-1.5 rounded-md bg-light-secondary-container/70 border border-light-secondary/15 text-light-on-secondary-container font-body text-[12px] leading-snug">
             <Ms name="history" className="text-[15px] shrink-0" />
             <span className="flex-1">
-              Imported from <strong>{provider.name}</strong> history · {meta.messageCount} messages
+              Imported from <strong>{provider.name}</strong> history · {importedMessageCount} messages
               {meta.resumable && provider.capabilities.resume
                 ? " — send a message to continue natively in the same CLI session."
-                : " — read-only; this provider does not support resuming sessions."}
+                : provider.capabilities.resume
+                  ? ` — read-only; this session isn't in ${provider.name}'s CLI resume store.`
+                  : " — read-only; this provider does not support resuming sessions."}
             </span>
           </div>
         </div>

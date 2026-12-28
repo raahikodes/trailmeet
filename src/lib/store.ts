@@ -83,7 +83,6 @@ export interface TerminalTab {
   pid?: number;
   shell?: string;
   startedAt?: number;
-  bootstrap?: boolean;
 }
 
 export interface Toast {
@@ -196,7 +195,7 @@ interface AppState {
   setSidebarWidth: (width: number, persist?: boolean) => void;
   toggleRightPanel: () => void;
   toggleTerminal: (open?: boolean) => void;
-  launchTerminal: (opts: { kind: "shell" | "agent"; providerId?: ProviderId; title?: string; command?: string; args?: string[]; cwd?: string; bootstrap?: boolean }) => void;
+  launchTerminal: (opts: { kind: "shell" | "agent"; providerId?: ProviderId; title?: string; command?: string; args?: string[]; cwd?: string }) => void;
   markTerminalStarted: (id: string, meta?: { pid?: number; shell?: string }) => void;
   markTerminalExited: (id: string, code?: number) => void;
   setActiveTerminal: (id: string | null) => void;
@@ -647,7 +646,10 @@ export const useApp = create<AppState>((set, get) => ({
     // Imported historical sessions are read-only unless the provider supports safe continuation.
     if (convEntry && convEntry.source === "imported") {
       if (!convEntry.resumable || !provider.capabilities.resume) {
-        state.pushToast("This imported conversation is read-only — this provider does not support resuming sessions.", "error");
+        const reason = provider.capabilities.resume && !convEntry.resumable
+          ? `it isn't in ${provider.name}'s CLI resume store`
+          : "this provider does not support resuming sessions";
+        state.pushToast(`This imported conversation is read-only — ${reason}.`, "error");
         return;
       }
       // Fork into a local continuation anchored to the provider's native session id.
@@ -792,7 +794,12 @@ export const useApp = create<AppState>((set, get) => ({
   launchTerminal: (opts) => {
     const provider = opts.providerId ? get().providers.find((p) => p.id === opts.providerId) : null;
     const project = get().projects.find((p) => p.id === get().activeProjectId);
-    const cwd = opts.cwd || project?.directory || get().activeConversationMeta?.projectPath || get().home;
+    const home = get().home;
+    // Global shell tabs behave like a normal terminal opened at the user's home directory.
+    // Only explicit callers (e.g. "Open terminal here" on a project) pin a shell to a folder.
+    const cwd = opts.cwd || (opts.kind === "shell" ? home : project?.directory || get().activeConversationMeta?.projectPath || home);
+    const shellCount = get().terminalTabs.filter((t) => t.kind === "shell").length;
+    const place = cwd === home ? "home" : cwd.split("/").filter(Boolean).pop() || "home";
     const id = uid("term");
     const tab: TerminalTab = {
       id,
@@ -800,9 +807,9 @@ export const useApp = create<AppState>((set, get) => ({
         opts.title ||
         (opts.kind === "agent"
           ? `${provider?.name ?? "Agent"} CLI`
-          : get().terminalTabs.filter((t) => t.kind === "shell").length === 0
-            ? `zsh · ${project?.name ?? "workspace"}`
-            : `zsh · shell-${get().terminalTabs.filter((t) => t.kind === "shell").length + 1}`),
+          : shellCount === 0
+            ? `zsh · ${place}`
+            : `zsh · ${place} ${shellCount + 1}`),
       kind: opts.kind,
       providerId: opts.providerId,
       command: opts.command || (opts.kind === "agent" ? (provider?.resolvedPath ?? undefined) : undefined),
@@ -810,7 +817,6 @@ export const useApp = create<AppState>((set, get) => ({
       cwd,
       started: false,
       startedAt: Date.now(),
-      bootstrap: opts.bootstrap,
     };
     set({ terminalTabs: [...get().terminalTabs, tab], activeTerminalId: id, terminalOpen: true, view: "shell", rail: "shell" });
   },

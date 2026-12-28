@@ -98,7 +98,9 @@ export const PROVIDER_DEFS: ProviderDefinition[] = [
     tagline: "Google Antigravity CLI (agy)",
     color: "#4285f4",
     glyph: "AG",
-    binaries: ["~/.gemini/bin/agy", "agy"],
+    // Prefer `agy` on PATH: the official installer updates ~/.local/bin/agy, while older
+    // installs may still leave a stale copy under ~/.gemini/bin/agy.
+    binaries: ["agy", "~/.gemini/bin/agy"],
     versionArgs: ["--version"],
     configPaths: ["~/.gemini/antigravity-cli", "~/.gemini/settings.json"],
     authPaths: ["~/.gemini/oauth_creds.json", "~/.gemini/antigravity-cli/installation_id"],
@@ -121,8 +123,8 @@ export const PROVIDER_DEFS: ProviderDefinition[] = [
       compare: true,
     },
     limitations: [
-      "Imported conversations are read-only; resume is supported through `agy --conversation <id>`.",
-      "Antigravity's protobuf conversation store is never modified — only conversation summaries and transcripts are read.",
+      "Only sessions in the Antigravity CLI conversation store can be resumed with `agy --conversation <id>`; imported IDE sessions are read-only.",
+      "Antigravity's protobuf conversation store is never modified — only conversation summaries and transcripts (CLI and IDE) are read.",
     ],
     docsUrl: "https://antigravity.google/docs",
   },
@@ -476,6 +478,14 @@ export async function detectProvider(
   };
 }
 
+/** Only conversations in the CLI's own store can be resumed with `agy --conversation <id>`. */
+export function isAntigravityCliConversation(nativeId: string | undefined | null): boolean {
+  if (!nativeId) return false;
+  const safe = nativeId.replace(/[^a-zA-Z0-9-]/g, "");
+  if (!safe || safe !== nativeId) return false;
+  return existsSync(path.join(HOME, ".gemini", "antigravity-cli", "conversations", `${safe}.db`));
+}
+
 export function providerEnv(def: ProviderDefinition): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -522,14 +532,17 @@ export function buildRunArgs(
       return { args };
     }
     case "antigravity": {
-      const args = ["-p", "--output-format", "stream-json"];
+      // agy's print flag consumes the next argument as its prompt unless the prompt is
+      // attached to the flag (`-p=<prompt>`). Put every option before the attached prompt.
+      const args = ["--output-format", "stream-json"];
       if (opts.model) args.push("--model", opts.model);
       if (opts.effort) args.push("--effort", opts.effort);
       if (opts.mode) args.push("--mode", opts.mode);
       if (opts.sandbox) args.push("--sandbox");
-      if (opts.resumeSessionId) args.push("--conversation", opts.resumeSessionId);
+      // IDE-only or stale session ids are not in the CLI store; drop them instead of failing the run.
+      if (opts.resumeSessionId && isAntigravityCliConversation(opts.resumeSessionId)) args.push("--conversation", opts.resumeSessionId);
       if (opts.approval === "auto") args.push("--dangerously-skip-permissions");
-      args.push(fullPrompt);
+      args.push(`-p=${fullPrompt}`);
       return { args };
     }
     case "claude": {

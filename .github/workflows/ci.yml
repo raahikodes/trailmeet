@@ -43,5 +43,8 @@ jobs:
       - name: Agent installer tests
         run: npm run test:setup
 
+      - name: Provider command tests
+        run: npm run test:providers
+
       - name: Build renderer + Electron bundles
         run: npm run build

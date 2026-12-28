@@ -2,6 +2,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { Conversation, Message, ProviderId, TokenUsage, ToolCall } from "../../src/shared/types";
 import { HOME, exists, expandHome, querySqlite, readJson, readText } from "./util";
+import { isAntigravityCliConversation } from "./providers";
 
 const listCache = new Map<ProviderId, { at: number; data: Conversation[] }>();
 const messageCache = new Map<string, { at: number; data: Message[] }>();
@@ -663,6 +664,25 @@ async function readGeminiMessages(nativeId: string): Promise<Message[]> {
 
 /* ------------------------------- Antigravity ------------------------------ */
 
+const ANTIGRAVITY_TRANSCRIPT_ROOTS = [
+  "~/.gemini/antigravity-cli/brain",
+  "~/.gemini/antigravity-ide/brain",
+  "~/.gemini/antigravity/brain",
+];
+
+function readAntigravityTranscript(nativeId: string): string | null {
+  const safe = nativeId.replace(/[^a-zA-Z0-9-]/g, "");
+  if (!safe) return null;
+  for (const root of ANTIGRAVITY_TRANSCRIPT_ROOTS) {
+    const base = expandHome(`${root}/${safe}/.system_generated/logs`);
+    for (const name of ["transcript.jsonl", "transcript_full.jsonl"]) {
+      const text = readText(path.join(base, name));
+      if (text && text.trim()) return text;
+    }
+  }
+  return null;
+}
+
 async function listAntigravity(): Promise<Conversation[]> {
   const db = expandHome("~/.gemini/antigravity-cli/conversation_summaries.db");
   if (!exists(db)) return [];
@@ -677,6 +697,8 @@ async function listAntigravity(): Promise<Conversation[]> {
     const uris: string[] = safeJson<string[]>(r.workspace_uris, []);
     const dir = uris.map(fileUrlToPath).find(Boolean) ?? null;
     const created = Date.parse(r.last_modified_time || "") || Date.now();
+    const transcript = readAntigravityTranscript(r.conversation_id);
+    const parsed = transcript ? parseAntigravityMessages(r.conversation_id, transcript) : [];
     return {
       id: `antigravity:${r.conversation_id}`,
       providerId: "antigravity" as ProviderId,
@@ -688,28 +710,19 @@ async function listAntigravity(): Promise<Conversation[]> {
       updatedAt: created,
       model: null,
       tokens: {},
-      messageCount: Number(r.step_count) || 0,
+      // step_count also counts tool/system steps; show the number of readable chat messages when available.
+      messageCount: parsed.length || Number(r.step_count) || 0,
       preview: shortTitle(String(r.preview || ""), ""),
       favorite: false,
       archived: false,
-      resumable: true,
+      resumable: isAntigravityCliConversation(r.conversation_id),
       source: "imported" as const,
-      raw: { status: r.status, source: r.source, projectId: r.project_id },
+      raw: { status: r.status, source: r.source, projectId: r.project_id, cliResumable: isAntigravityCliConversation(r.conversation_id) },
     };
   });
 }
 
-async function readAntigravityMessages(nativeId: string): Promise<Message[]> {
-  const safe = nativeId.replace(/[^a-zA-Z0-9-]/g, "");
-  const base = expandHome(`~/.gemini/antigravity-cli/brain/${safe}/.system_generated/logs`);
-  const candidates = [path.join(base, "transcript.jsonl"), path.join(base, "transcript_full.jsonl")];
-  let text: string | null = null;
-  for (const c of candidates) {
-    text = readText(c);
-    if (text && text.trim()) break;
-    text = null;
-  }
-  if (!text) return [];
+function parseAntigravityMessages(nativeId: string, text: string): Message[] {
   const out: Message[] = [];
   const tools = new Map<string, ToolCall>();
   let idx = 0;
@@ -763,6 +776,12 @@ async function readAntigravityMessages(nativeId: string): Promise<Message[]> {
     }
   }
   return out;
+}
+
+async function readAntigravityMessages(nativeId: string): Promise<Message[]> {
+  const text = readAntigravityTranscript(nativeId);
+  if (!text) return [];
+  return parseAntigravityMessages(nativeId, text);
 }
 
 /* ---------------------------------- Aider --------------------------------- */
