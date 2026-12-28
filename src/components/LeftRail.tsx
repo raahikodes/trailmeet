@@ -352,6 +352,12 @@ export function LeftRail() {
 
   const countForProvider = (id: ProviderId) => allChats.filter((c) => c.providerId === id).length;
 
+  const iconNavItems = [
+    { key: "workspace", icon: "home", label: "Chat", active: view === "workspace", onClick: () => setView("workspace") },
+    { key: "history", icon: "history", label: "History", active: view === "history", onClick: () => setView("history") },
+    { key: "projects", icon: "grid_view", label: "Projects", active: view === "projects", onClick: () => setView("projects") },
+  ];
+
   const navItems = [
     { key: "workspace", icon: "chat_bubble", label: "Chat", active: view === "workspace", onClick: () => setView("workspace") },
     { key: "history", icon: "history", label: "History", active: view === "history", onClick: () => setView("history") },
@@ -390,118 +396,77 @@ export function LeftRail() {
     );
   };
 
-  if (collapsed) {
-    return (
-      <aside className="w-[56px] shrink-0 flex flex-col items-center bg-light-surface-container-low border-r border-light-outline-variant py-2 gap-1 overflow-y-auto">
-        <button type="button" onClick={toggleSidebar} className="w-8 h-8 rounded inline-flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container" title="Expand sidebar">
-          <Ms name="menu_open" className="text-[17px]" />
-        </button>
-        <div className="w-7 h-px bg-light-outline-variant my-1" />
-        {providers.map((p) => {
-          const active = p.id === activeProvider;
-          const isRunning = running.some((r) => r.providerId === p.id);
-          return (
-            <button
-              key={p.id}
-              type="button"
-              title={`${p.name} — ${p.installed ? (p.version ? `v${p.version}` : "installed") : "not installed"}`}
-              onClick={() => selectProvider(p.id)}
-              className={`relative w-8 h-8 rounded inline-flex items-center justify-center transition-colors ${
-                active ? "bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface" : "border border-transparent text-light-on-surface-variant hover:bg-light-surface-container"
-              }`}
-            >
-              <ProviderLogo id={p.id} name={p.name} className="w-3.5 h-3.5" />
-              {isRunning && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-light-secondary animate-pulse" />}
-            </button>
-          );
-        })}
-        <div className="w-7 h-px bg-light-outline-variant my-1" />
-        {navItems.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            title={item.label}
-            onClick={item.onClick}
-            className={`w-8 h-8 rounded inline-flex items-center justify-center transition-colors ${
-              item.active ? "bg-light-surface-container text-light-on-surface" : "text-light-on-surface-variant hover:bg-light-surface-container"
-            }`}
-          >
-            <Ms name={item.icon} className="text-[16px]" />
-          </button>
-        ))}
-      </aside>
-    );
-  }
-
   return (
-    <aside
-      className="relative shrink-0 border-r border-light-outline-variant bg-light-surface-container-low flex flex-col min-h-0"
-      style={{ width: sidebarWidth }}
-    >
-      {/* Models — vertical list like Slack sidebar projects */}
-      <div className="px-gutter-sm pt-gutter-sm pb-gutter-xs border-b border-light-outline-variant bg-light-surface-container-lowest shrink-0">
-        <div className="flex items-center justify-between gap-2 px-1.5 pb-1">
-          <span className="font-label text-[10.5px] uppercase tracking-[0.08em] text-light-on-surface-variant">Models</span>
-          <span className="font-mono text-[10px] text-light-on-surface-variant tabular-nums truncate">
-            {providers.filter((p) => p.installed).length} of {providers.length} ready
-          </span>
-        </div>
-        <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col gap-0.5">
-          {providers.map((p) => {
-            const active = p.id === activeProvider;
-            const isRunning = running.some((r) => r.providerId === p.id);
-            const versionLabel = p.version ? `v${p.version}` : p.installed ? "ready" : "not found";
-            return (
+    <>
+      {/* Slim icon rail — primary nav, vertical model switcher, add button (Slack-style) */}
+      <div className="ma-icon-rail w-[64px] shrink-0 border-r border-light-outline-variant flex flex-col items-center min-h-0 select-none">
+        <div className="flex-1 min-h-0 w-full flex flex-col items-center gap-1 py-2 overflow-y-auto">
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            {iconNavItems.map((item) => (
               <button
-                key={p.id}
+                key={item.key}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={p.name}
-                title={`${p.name} (${p.executable || "cli"}${p.version ? ` · v${p.version}` : ""})${p.installed ? "" : " — not installed"}`}
-                onClick={() => selectProvider(p.id)}
-                className={`group w-full flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-md text-left transition-colors duration-state-change ease-state-change shrink-0 border ${
-                  active
+                title={item.label}
+                aria-label={item.label}
+                aria-pressed={item.active}
+                onClick={item.onClick}
+                className={`inline-flex items-center justify-center w-10 h-10 rounded-xl border transition-colors duration-state-change ease-state-change shrink-0 ${
+                  item.active
                     ? "bg-light-surface-container border-light-outline-variant text-light-on-surface"
-                    : "border-transparent text-light-on-surface-variant hover:bg-light-surface-container/70 hover:text-light-on-surface"
+                    : "border-transparent text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container/60"
                 }`}
               >
-                <span className="w-[18px] h-[18px] inline-flex items-center justify-center shrink-0">
-                  <ProviderLogo id={p.id} name={p.name} className="w-3.5 h-3.5" />
-                </span>
-                <span className={`font-label text-label-lg truncate flex-1 min-w-0 ${active ? "font-semibold text-light-on-surface" : ""}`}>{p.name}</span>
-                {isRunning ? (
-                  <span className="inline-flex items-center gap-1 shrink-0" title="Running">
-                    <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse" aria-hidden="true" />
-                    <span className="font-mono text-[10px] text-light-on-surface-variant tabular-nums">{versionLabel}</span>
-                  </span>
-                ) : (
-                  <span className={`font-mono text-[10px] tabular-nums shrink-0 ${p.installed ? "text-light-on-surface-variant" : "text-light-outline"}`}>{versionLabel}</span>
-                )}
+                <Ms name={item.icon} className="text-[19px]" />
               </button>
-            );
-          })}
+            ))}
+          </div>
+          <div className="w-7 h-px bg-light-outline-variant my-1.5 shrink-0" aria-hidden="true" />
+          {/* Models — vertical icon switcher */}
+          <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col items-center gap-1">
+            {providers.map((p) => {
+              const active = p.id === activeProvider;
+              const isRunning = running.some((r) => r.providerId === p.id);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={p.name}
+                  title={`${p.name} — ${p.installed ? (p.version ? `v${p.version}` : "installed") : "not installed"}${isRunning ? " · running" : ""}${active ? " · active" : ""}`}
+                  onClick={() => selectProvider(p.id)}
+                  className={`relative inline-flex items-center justify-center w-10 h-10 rounded-xl border transition-colors duration-state-change ease-state-change shrink-0 ${
+                    active
+                      ? "bg-light-surface-container border-light-outline-variant text-light-on-surface"
+                      : "border-transparent text-light-on-surface hover:bg-light-surface-container/60"
+                  }`}
+                >
+                  <ProviderLogo id={p.id} name={p.name} className={`w-[19px] h-[19px] ${active || p.installed ? "" : "opacity-50"}`} />
+                  {isRunning && <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-brand ring-2 ring-light-surface-container-low" aria-hidden="true" />}
+                  {!p.installed && !isRunning && <span className="absolute bottom-1.5 right-1.5 w-1 h-1 rounded-full bg-light-outline" aria-hidden="true" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="shrink-0 py-2 border-t border-light-outline-variant w-full flex justify-center">
+          <button
+            type="button"
+            title="Add custom CLI"
+            aria-label="Add custom CLI"
+            onClick={() => useApp.getState().setAddCliOpen(true)}
+            className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container/60 transition-colors"
+          >
+            <Ms name="add" className="text-[20px]" />
+          </button>
         </div>
       </div>
 
-      {/* 5-tab workspace nav strip (icon only) */}
-      <nav aria-label="Sidebar sections" className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant grid grid-cols-5 gap-gutter-xs bg-light-surface-container-lowest">
-        {navItems.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            title={item.label}
-            aria-label={item.label}
-            onClick={item.onClick}
-            className={`flex items-center justify-center py-1.5 rounded transition-colors duration-state-change ease-state-change ${
-              item.active ? "bg-light-surface-container-low text-light-on-surface" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
-            }`}
-          >
-            <Ms name={item.icon} className="text-[16px]" />
-          </button>
-        ))}
-      </nav>
-
+      {!collapsed && (
+        <aside
+          className="relative shrink-0 border-r border-light-outline-variant bg-light-surface-container-low flex flex-col min-h-0"
+          style={{ width: sidebarWidth }}
+        >
       {view === "shell" ? (
         <>
           {/* Opened terminals header */}
@@ -933,6 +898,8 @@ export function LeftRail() {
           resizing ? "bg-brand/50" : "hover:bg-brand/35"
         }`}
       />
-    </aside>
+        </aside>
+      )}
+    </>
   );
 }

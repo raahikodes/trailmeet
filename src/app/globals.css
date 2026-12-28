@@ -392,3 +392,11 @@ input[type="search"]::-webkit-search-cancel-button {
   background: oklch(var(--c-light-surface-container-lowest));
   color: oklch(var(--c-light-on-surface));
 }
+
+/* Slim icon rail (Slack-style vertical models rail) */
+.ma-icon-rail {
+  background: oklch(var(--c-light-surface-container-low));
+}
+.dark .ma-icon-rail {
+  background: oklch(14.5% 0.004 285.823);
+}
