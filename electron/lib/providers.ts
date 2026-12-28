@@ -479,11 +479,14 @@ export async function detectProvider(
 }
 
 /** Only conversations in the CLI's own store can be resumed with `agy --conversation <id>`. */
-export function isAntigravityCliConversation(nativeId: string | undefined | null): boolean {
+export function isAntigravityCliConversation(
+  nativeId: string | undefined | null,
+  conversationsDir = path.join(HOME, ".gemini", "antigravity-cli", "conversations"),
+): boolean {
   if (!nativeId) return false;
   const safe = nativeId.replace(/[^a-zA-Z0-9-]/g, "");
   if (!safe || safe !== nativeId) return false;
-  return existsSync(path.join(HOME, ".gemini", "antigravity-cli", "conversations", `${safe}.db`));
+  return existsSync(path.join(conversationsDir, `${safe}.db`));
 }
 
 export function providerEnv(def: ProviderDefinition): NodeJS.ProcessEnv {
@@ -539,8 +542,7 @@ export function buildRunArgs(
       if (opts.effort) args.push("--effort", opts.effort);
       if (opts.mode) args.push("--mode", opts.mode);
       if (opts.sandbox) args.push("--sandbox");
-      // IDE-only or stale session ids are not in the CLI store; drop them instead of failing the run.
-      if (opts.resumeSessionId && isAntigravityCliConversation(opts.resumeSessionId)) args.push("--conversation", opts.resumeSessionId);
+      if (opts.resumeSessionId) args.push("--conversation", opts.resumeSessionId);
       if (opts.approval === "auto") args.push("--dangerously-skip-permissions");
       args.push(`-p=${fullPrompt}`);
       return { args };

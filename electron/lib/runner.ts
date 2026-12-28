@@ -1,6 +1,6 @@
 import { ChildProcess, spawn } from "node:child_process";
 import { RunEvent, RunOptions, ProviderId, ToolCall } from "../../src/shared/types";
-import { buildRunArgs, getDef, logFor, providerEnv } from "./providers";
+import { buildRunArgs, getDef, isAntigravityCliConversation, logFor, providerEnv } from "./providers";
 import { augmentedPath, expandHome, findExecutable } from "./util";
 import { appendLog } from "./store";
 
@@ -80,13 +80,17 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
     return { error: `${def.name} CLI was not found. Open the Providers dashboard to configure its executable path.` };
   }
 
+  // IDE-only or stale Antigravity session ids are not in the CLI store; drop them instead of failing the run.
+  const resumeSessionId = def.id === "antigravity" && !isAntigravityCliConversation(payload.options.resumeSessionId)
+    ? undefined
+    : payload.options.resumeSessionId;
   const { args, stdin } = buildRunArgs(def, payload.prompt, {
     model: payload.options.model,
     effort: payload.options.effort,
     mode: payload.options.mode,
     sandbox: payload.options.sandbox,
     approval: payload.options.approval,
-    resumeSessionId: payload.options.resumeSessionId,
+    resumeSessionId,
     files: payload.options.files?.map(expandHome),
   });
 
