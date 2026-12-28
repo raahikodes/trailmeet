@@ -897,7 +897,8 @@ export async function initRepository(directoryInput: string): Promise<GitOperati
   }
   const existing = await resolveRepoRoot(dir);
   if (!("error" in existing)) return fail("This folder is already inside a Git repository.");
-  const res = await execGit(dir, ["init"]);
+  let res = await execGit(dir, ["init", "-b", "main"]);
+  if (!res.ok) res = await execGit(dir, ["init"]); // older Git without `-b`
   if (!res.ok) return failFrom(res, "git init failed");
   return ok("Initialized empty Git repository", cleanOutput(res.out));
 }
