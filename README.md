@@ -58,7 +58,7 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 
 1. Download `Trailmeet-0.1.0-arm64.dmg`.
 2. Open the DMG and drag **Trailmeet** to **Applications**.
-3. The community build is ad-hoc signed but not Developer ID signed or notarized (notarization needs a paid Apple Developer account), so macOS blocks it on first launch. Either:
+3. A Developer ID signed and notarized release opens with no extra steps. Until those Apple credentials are configured (see [Release signing](#release-signing-open-on-any-mac-without-gatekeeper-warnings)), the DMG is ad-hoc signed and macOS blocks the first launch — either:
    - open **System Settings → Privacy & Security**, scroll down to Security and click **Open Anyway** for Trailmeet, then confirm; or
    - clear the download quarantine from Terminal and open the app:
      ```bash
@@ -201,6 +201,25 @@ npm run test:providers # 6 provider CLI + continuation-context tests
 ```
 
 Local workspace data (`workspace-store.json`) lives in Electron's `userData` directory: `~/Library/Application Support/Trailmeet` on macOS. Upgrading from the pre-rename MultiAgent build automatically copies the existing store to the new location on first launch.
+
+### Release signing (open on any Mac without Gatekeeper warnings)
+
+A DMG that any Mac can open without unblocking it needs a **Developer ID Application** certificate and Apple **notarization** (requires a paid Apple Developer Program membership). `electron-builder.cjs` selects signing automatically:
+
+- No `CSC_LINK` / `CSC_NAME` in the environment → **ad-hoc signed** local build (valid signature, but macOS still asks users to unblock it).
+- `CSC_LINK` or `CSC_NAME` set → **Developer ID signed** with hardened runtime, and notarized when `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are also present.
+
+The **Release** workflow (`.github/workflows/release.yml`) builds, signs, notarizes and verifies the DMG on every `v*` tag (or manually from **Actions → Release → Run workflow**) and uploads it to the GitHub release. Add these secrets in **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `CSC_LINK` | Base64-encoded `.p12` (or path/URL) holding the **Developer ID Application** certificate and its private key |
+| `CSC_KEY_PASSWORD` | Password used when exporting that `.p12` |
+| `APPLE_ID` | Apple ID email of the developer account |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password from [account.apple.com](https://account.apple.com) |
+| `APPLE_TEAM_ID` | 10-character Team ID from [developer.apple.com/account](https://developer.apple.com/account) |
+
+To export the certificate: open **Keychain Access → login → My Certificates**, find **Developer ID Application: …**, export it with its private key to a password-protected `.p12` (create it in [Apple Developer → Certificates](https://developer.apple.com/account/resources/certificates) if needed), then run `base64 -i Certificates.p12 | tr -d '\n' | pbcopy` and paste into the `CSC_LINK` secret.
 
 ## Keyboard shortcuts
 

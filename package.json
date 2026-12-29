@@ -50,52 +50,6 @@
     "wait-on": "^8.0.1",
     "zustand": "^5.0.8"
   },
-  "build": {
-    "appId": "dev.raahikodes.trailmeet",
-    "productName": "Trailmeet",
-    "artifactName": "${productName}-${version}-${arch}.${ext}",
-    "files": [
-      "dist-electron/**/*",
-      "out/**/*",
-      "package.json"
-    ],
-    "directories": {
-      "output": "release",
-      "buildResources": "build"
-    },
-    "mac": {
-      "category": "public.app-category.developer-tools",
-      "icon": "build/icon.icns",
-      "identity": "-",
-      "forceCodeSigning": true,
-      "hardenedRuntime": false,
-      "gatekeeperAssess": false,
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64"
-          ]
-        }
-      ]
-    },
-    "dmg": {
-      "title": "${productName} ${version}",
-      "artifactName": "${productName}-${version}-${arch}.${ext}",
-      "contents": [
-        {
-          "x": 140,
-          "y": 220
-        },
-        {
-          "x": 400,
-          "y": 220,
-          "type": "link",
-          "path": "/Applications"
-        }
-      ]
-    }
-  },
   "productName": "Trailmeet",
   "homepage": "https://github.com/raahikodes/trailmeet#readme",
   "repository": {
