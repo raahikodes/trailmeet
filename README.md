@@ -56,11 +56,25 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 
 **Latest release:** [Trailmeet v0.1.0 for macOS (Apple Silicon)](https://github.com/raahikodes/trailmeet/releases/latest/download/Trailmeet-0.1.0-arm64.dmg) · [All releases](https://github.com/raahikodes/trailmeet/releases)
 
+### Install from Terminal (no Gatekeeper prompt)
+
+```bash
+curl -fsSL https://github.com/raahikodes/trailmeet/releases/latest/download/install.sh | bash
+```
+
+This downloads the latest DMG, verifies the app's code signature, installs **Trailmeet** to `/Applications`, removes the browser quarantine flag and opens it. Supported on Apple Silicon macOS 13+.
+
+### Install from the DMG
+
 1. Download `Trailmeet-0.1.0-arm64.dmg`.
 2. Open the DMG and drag **Trailmeet** to **Applications**.
-3. The community build is unsigned and not notarized (no paid Apple Developer certificate yet), so on first launch:
-   - **Right-click → Open** `Trailmeet.app`, or
-   - run `xattr -dr com.apple.quarantine /Applications/Trailmeet.app` and open it normally.
+3. A Developer ID signed and notarized release opens with no extra steps. Until those Apple credentials are configured (see [Release signing](#release-signing-open-on-any-mac-without-gatekeeper-warnings)), the DMG is ad-hoc signed and macOS blocks the first browser-downloaded launch — either:
+   - open **System Settings → Privacy & Security**, scroll down to Security and click **Open Anyway** for Trailmeet, then confirm; or
+   - clear the download quarantine from Terminal and open the app:
+     ```bash
+     xattr -dr com.apple.quarantine /Applications/Trailmeet.app
+     open /Applications/Trailmeet.app
+     ```
 
 **Requirements**
 
@@ -183,7 +197,7 @@ Production build and local DMG:
 ```bash
 npm run build          # static Next export + Electron main/preload bundles
 npm run start          # build + launch Electron
-npm run dist           # unsigned macOS DMG in release/
+npm run dist           # ad-hoc signed macOS DMG in release/
 ```
 
 Useful checks:
@@ -197,6 +211,25 @@ npm run test:providers # 6 provider CLI + continuation-context tests
 ```
 
 Local workspace data (`workspace-store.json`) lives in Electron's `userData` directory: `~/Library/Application Support/Trailmeet` on macOS. Upgrading from the pre-rename MultiAgent build automatically copies the existing store to the new location on first launch.
+
+### Release signing (open on any Mac without Gatekeeper warnings)
+
+A DMG that any Mac can open without unblocking it needs a **Developer ID Application** certificate and Apple **notarization** (requires a paid Apple Developer Program membership). `electron-builder.cjs` selects signing automatically:
+
+- No `CSC_LINK` / `CSC_NAME` in the environment → **ad-hoc signed** local build (valid signature, but macOS still asks users to unblock it).
+- `CSC_LINK` or `CSC_NAME` set → **Developer ID signed** with hardened runtime, and notarized when `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` are also present.
+
+The **Release** workflow (`.github/workflows/release.yml`) builds, signs, notarizes and verifies the DMG on every `v*` tag (or manually from **Actions → Release → Run workflow**) and uploads it to the GitHub release. Add these secrets in **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `CSC_LINK` | Base64-encoded `.p12` (or path/URL) holding the **Developer ID Application** certificate and its private key |
+| `CSC_KEY_PASSWORD` | Password used when exporting that `.p12` |
+| `APPLE_ID` | Apple ID email of the developer account |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password from [account.apple.com](https://account.apple.com) |
+| `APPLE_TEAM_ID` | 10-character Team ID from [developer.apple.com/account](https://developer.apple.com/account) |
+
+To export the certificate: open **Keychain Access → login → My Certificates**, find **Developer ID Application: …**, export it with its private key to a password-protected `.p12` (create it in [Apple Developer → Certificates](https://developer.apple.com/account/resources/certificates) if needed), then run `base64 -i Certificates.p12 | tr -d '\n' | pbcopy` and paste into the `CSC_LINK` secret.
 
 ## Keyboard shortcuts
 
@@ -291,7 +324,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + CLI and IDE transcript logs. Only conversations in the Antigravity CLI conversation store can be resumed natively with `agy --conversation <id>`. Imported Antigravity IDE sessions can't be resumed in place, so sending a message forks them into a **new Antigravity CLI session seeded with the conversation transcript as context** (trimmed to a safe budget); the original IDE history stays read-only. If the first forked run fails, the next attempt re-seeds the same context.
 - **Custom CLIs:** prompts are sent on stdin; history import is not available for custom commands.
 - **Token/context usage:** shown only when the connected CLI reports it.
-- **macOS DMG:** v0.1.0 is unsigned/not notarized and built for Apple Silicon; on first launch use Right-click → Open.
+- **macOS DMG:** v0.1.0 is ad-hoc signed (not Developer ID signed or notarized) and built for Apple Silicon; on first launch use **System Settings → Privacy & Security → Open Anyway** or clear the quarantine attribute as shown in [Download & install](#download--install).
 - **Auth detection:** inferred from provider credential files; secrets are never displayed or logged.
 - **Generated commit messages** are deterministic summaries of the staged diff — Trailmeet never starts an agent or network call on its own for them.
 - **Remote operations** use your system Git credentials (`GIT_TERMINAL_PROMPT=0`); interactive credential prompts are intentionally disabled.
@@ -314,7 +347,7 @@ Yes. Projects can be regular folders; Git source control and diffs are optional 
 Trailmeet opens real terminal panes and runs each CLI as its own process; use the Compare mode to ask several agents the same prompt and the Shell tabs/split view for parallel runs. Worktree orchestration is left to the CLIs themselves so native behavior is preserved.
 
 **Why does macOS warn when opening the DMG?**  
-The v0.1.0 DMG is ad-hoc/unsigned because Apple Developer notarization requires a paid account. Right-click → Open, or clear the quarantine attribute as shown in [Download & install](#download--install).
+The v0.1.0 DMG is ad-hoc signed, not Developer ID signed or notarized, because Apple Developer notarization requires a paid Apple Developer account. macOS therefore asks for confirmation on first launch: use **System Settings → Privacy & Security → Open Anyway**, or clear the quarantine attribute as shown in [Download & install](#download--install). The app bundle itself has a valid ad-hoc signature, so it should no longer be reported as “damaged”.
 
 **How do I contribute or report a bug?**  
 Open an issue using the templates, or fork the repo and send a pull request. `main` requires a PR, passing `verify` CI and at least one approval — see [Contributing](#contributing--branch-protection).
