@@ -46,5 +46,8 @@ jobs:
       - name: Provider command tests
         run: npm run test:providers
 
+      - name: Update + quick-run tests
+        run: npm run test:updates
+
       - name: Build renderer + Electron bundles
         run: npm run build

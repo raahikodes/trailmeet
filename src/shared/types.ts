@@ -212,6 +212,10 @@ export interface AppStoreData {
     hiddenConversations?: Record<string, boolean>;
     /** Custom display names for project groups, keyed by group key/path. */
     projectAliases?: Record<string, string>;
+    /** Per-conversation project overrides (conversation id -> project directory, or null for No project). */
+    conversationProjects?: Record<string, string | null>;
+    /** User-defined quick-run commands shown in the Shell quick-run strip. */
+    quickRuns?: QuickRun[];
     hiddenProviders: ProviderId[];
     activeProjectId: string | null;
     defaultProvider: ProviderId;
@@ -370,6 +374,33 @@ export interface SearchMatch {
 export interface PackageScript {
   name: string;
   command: string;
+}
+
+export interface QuickRun {
+  id: string;
+  label: string;
+  command: string;
+}
+
+export interface QuickRunContext {
+  scripts: PackageScript[];
+  hasRequirements: boolean;
+  hasPyproject: boolean;
+  /** Detected virtualenv folder relative to the project (for example ".venv"), or null. */
+  venv: string | null;
+  pythonFiles: boolean;
+}
+
+export interface UpdateInfo {
+  available: boolean;
+  currentVersion: string;
+  latestVersion?: string;
+  releaseName?: string;
+  releaseUrl?: string;
+  downloadUrl?: string;
+  notes?: string;
+  publishedAt?: string | null;
+  error?: string;
 }
 
 export interface ShellInfo {

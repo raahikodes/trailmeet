@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { Conversation, GitDiffMode, LocalConversation, Message, Project, ProviderId, ProviderStatus, RunEvent, RunOptions, TokenUsage, ToolCall } from "@/shared/types";
+import type { Conversation, GitDiffMode, LocalConversation, Message, Project, ProviderId, ProviderStatus, QuickRun, RunEvent, RunOptions, TokenUsage, ToolCall } from "@/shared/types";
 import { bridge, hasBridge } from "./bridge";
 import { basename, truncate, uid } from "./format";
 import { buildContinuationPrompt, shouldForkImported } from "./continuation";
@@ -124,6 +124,8 @@ interface AppState {
     conversationTitles: Record<string, string>;
     hiddenConversations: Record<string, boolean>;
     projectAliases: Record<string, string>;
+    conversationProjects: Record<string, string | null>;
+    quickRuns: QuickRun[];
     hiddenProviders: ProviderId[];
     activeProjectId: string | null;
     defaultProvider: ProviderId;
@@ -187,6 +189,9 @@ interface AppState {
   toggleArchive: (conv: Conversation) => Promise<void>;
   renameConversation: (conv: Conversation, title: string) => Promise<boolean>;
   deleteConversations: (convs: Conversation[]) => Promise<number>;
+  moveConversations: (convs: Conversation[], projectPath: string | null) => Promise<boolean>;
+  addQuickRun: (label: string, command: string) => Promise<boolean>;
+  removeQuickRun: (id: string) => Promise<boolean>;
   setProjectAlias: (key: string, alias: string) => Promise<boolean>;
   deleteLocal: (conv: Conversation) => Promise<void>;
   sendMessage: (text: string, files?: string[]) => Promise<void>;
@@ -199,6 +204,7 @@ interface AppState {
   launchTerminal: (opts: { kind: "shell" | "agent"; providerId?: ProviderId; title?: string; command?: string; args?: string[]; cwd?: string }) => void;
   markTerminalStarted: (id: string, meta?: { pid?: number; shell?: string }) => void;
   markTerminalExited: (id: string, code?: number) => void;
+  renameTerminalTab: (id: string, title: string) => void;
   setActiveTerminal: (id: string | null) => void;
   closeTerminalTab: (id: string) => void;
   setTerminalHeight: (h: number) => void;
@@ -271,6 +277,18 @@ function newLocalConversation(providerId: ProviderId, projectPath: string, model
   };
 }
 
+/** Terminal tab name helper — last two directory segments (relative to home when inside it). */
+export function terminalLocationLabel(cwd: string, home: string): string {
+  const cleanCwd = (cwd || "").replace(/\/+$/, "") || "/";
+  const cleanHome = (home || "").replace(/\/+$/, "");
+  if (cleanHome && cleanCwd === cleanHome) return "home";
+  let pathPart = cleanCwd;
+  if (cleanHome && cleanCwd.startsWith(`${cleanHome}/`)) pathPart = cleanCwd.slice(cleanHome.length + 1);
+  const parts = pathPart.split("/").filter(Boolean);
+  if (!parts.length) return "home";
+  return parts.slice(-2).join("/");
+}
+
 const DEFAULT_PREFS: AppState["prefs"] = {
   customExecutables: {},
   customProviders: [],
@@ -279,6 +297,8 @@ const DEFAULT_PREFS: AppState["prefs"] = {
   conversationTitles: {},
   hiddenConversations: {},
   projectAliases: {},
+  conversationProjects: {},
+  quickRuns: [],
   hiddenProviders: [],
   activeProjectId: null,
   defaultProvider: "opencode",
@@ -603,6 +623,64 @@ export const useApp = create<AppState>((set, get) => ({
     }
     return convs.length;
   },
+  moveConversations: async (convs, projectPath) => {
+    if (!hasBridge() || !convs.length) return false;
+    const target = projectPath ? projectPath.replace(/\/+$/, "") : null;
+    const ids = convs.map((c) => c.id);
+    try {
+      const res = await bridge().history.move(ids, target);
+      if (!res?.ok) return false;
+    } catch {
+      return false;
+    }
+    const idSet = new Set(ids);
+    const overrides = { ...(get().prefs.conversationProjects ?? {}) };
+    for (const id of ids) overrides[id] = target;
+    const nextConversations: AppState["conversations"] = {};
+    for (const [prov, list] of Object.entries(get().conversations)) {
+      if (!list) continue;
+      nextConversations[prov as ProviderId] = list.map((c) =>
+        idSet.has(c.id)
+          ? { ...c, projectPath: target, directory: target, local: c.local ? { ...c.local, projectPath: target || "" } : undefined }
+          : c,
+      );
+    }
+    const activeMeta = get().activeConversationMeta;
+    set({
+      prefs: { ...get().prefs, conversationProjects: overrides },
+      conversations: nextConversations,
+      activeConversationMeta:
+        activeMeta && idSet.has(activeMeta.id)
+          ? { ...activeMeta, projectPath: target, directory: target, local: activeMeta.local ? { ...activeMeta.local, projectPath: target || "" } : undefined }
+          : activeMeta,
+    });
+    return true;
+  },
+  addQuickRun: async (label, command) => {
+    if (!hasBridge()) return false;
+    const cleanLabel = (label ?? "").replace(/\s+/g, " ").trim().slice(0, 48);
+    const cleanCommand = (command ?? "").trim().slice(0, 600);
+    if (!cleanLabel || !cleanCommand) return false;
+    const next: QuickRun[] = [...(get().prefs.quickRuns ?? []), { id: uid("qr"), label: cleanLabel, command: cleanCommand }];
+    try {
+      const prefs = await bridge().prefs.set({ quickRuns: next });
+      set({ prefs: { ...DEFAULT_PREFS, ...prefs } });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  removeQuickRun: async (id) => {
+    if (!hasBridge()) return false;
+    const next = (get().prefs.quickRuns ?? []).filter((q) => q.id !== id);
+    try {
+      const prefs = await bridge().prefs.set({ quickRuns: next });
+      set({ prefs: { ...DEFAULT_PREFS, ...prefs } });
+      return true;
+    } catch {
+      return false;
+    }
+  },
   setProjectAlias: async (key, alias) => {
     if (!hasBridge()) return false;
     const clean = (alias ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -809,7 +887,8 @@ export const useApp = create<AppState>((set, get) => ({
     // Only explicit callers (e.g. "Open terminal here" on a project) pin a shell to a folder.
     const cwd = opts.cwd || (opts.kind === "shell" ? home : project?.directory || get().activeConversationMeta?.projectPath || home);
     const shellCount = get().terminalTabs.filter((t) => t.kind === "shell").length;
-    const place = cwd === home ? "home" : cwd.split("/").filter(Boolean).pop() || "home";
+    const place = terminalLocationLabel(cwd, home);
+    const shellLabel = get().shellInfo.shellName || "zsh";
     const id = uid("term");
     const tab: TerminalTab = {
       id,
@@ -818,8 +897,8 @@ export const useApp = create<AppState>((set, get) => ({
         (opts.kind === "agent"
           ? `${provider?.name ?? "Agent"} CLI`
           : shellCount === 0
-            ? `zsh · ${place}`
-            : `zsh · ${place} ${shellCount + 1}`),
+            ? `${shellLabel} · ${place}`
+            : `${shellLabel} · ${place} ${shellCount + 1}`),
       kind: opts.kind,
       providerId: opts.providerId,
       command: opts.command || (opts.kind === "agent" ? (provider?.resolvedPath ?? undefined) : undefined),
@@ -839,6 +918,11 @@ export const useApp = create<AppState>((set, get) => ({
   },
   markTerminalExited: (id, code) => {
     set({ terminalTabs: get().terminalTabs.map((t) => (t.id === id ? { ...t, exited: true, exitCode: code ?? 0 } : t)) });
+  },
+  renameTerminalTab: (id, title) => {
+    const clean = (title ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (!clean) return;
+    set({ terminalTabs: get().terminalTabs.map((t) => (t.id === id ? { ...t, title: clean } : t)) });
   },
   setActiveTerminal: (id) => set({ activeTerminalId: id }),
   closeTerminalTab: (id) => {

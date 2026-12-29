@@ -332,10 +332,11 @@ select.relay-select {
   padding: 0;
   background: transparent;
 }
+.xterm,
 .xterm .xterm-viewport,
 .xterm .xterm-screen,
 .xterm .xterm-screen canvas {
-  background-color: #27272a !important;
+  background-color: transparent !important;
 }
 .xterm .xterm-viewport {
   overflow-y: auto !important;

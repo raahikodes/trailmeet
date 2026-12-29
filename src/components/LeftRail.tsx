@@ -50,6 +50,7 @@ export function LeftRail() {
   const projectAliases = useApp((s) => s.prefs.projectAliases ?? {});
   const renameConversation = useApp((s) => s.renameConversation);
   const deleteConversations = useApp((s) => s.deleteConversations);
+  const moveConversations = useApp((s) => s.moveConversations);
   const setProjectAlias = useApp((s) => s.setProjectAlias);
   const saveProject = useApp((s) => s.saveProject);
   const removeProject = useApp((s) => s.removeProject);
@@ -62,8 +63,17 @@ export function LeftRail() {
   const [resizing, setResizing] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<SidebarContextMenu | null>(null);
   const [renameDialog, setRenameDialog] = useState<RenameDialogState | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [moveDialogOpen, setMoveDialogOpen] = useState(false);
   const widthRef = useRef(sidebarWidth);
   widthRef.current = sidebarWidth;
+
+  useEffect(() => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setMoveDialogOpen(false);
+  }, [activeProvider, view]);
 
   // Restore collapsed project groups (local UI preference, not synced to workspace store).
   useEffect(() => {
@@ -220,6 +230,135 @@ export function LeftRail() {
 
   const loading = Boolean(loadingHistory[activeProvider]);
 
+  const selectableChats = view === "projects" ? projectChats : providerChats;
+  const selectedConvs = useMemo(() => providerChats.filter((c) => selectedIds.has(c.id)), [providerChats, selectedIds]);
+  const allVisibleSelected = selectableChats.length > 0 && selectableChats.every((c) => selectedIds.has(c.id));
+  const toggleSelect = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelectAll = () =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) for (const c of selectableChats) next.delete(c.id);
+      else for (const c of selectableChats) next.add(c.id);
+      return next;
+    });
+  const exitSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setMoveDialogOpen(false);
+  };
+
+  const moveTargets = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of projects) map.set(p.directory.replace(/\/+$/, ""), p.name);
+    for (const c of providerChats) {
+      if (!c.projectPath) continue;
+      const key = c.projectPath.replace(/\/+$/, "");
+      if (!map.has(key)) map.set(key, projectGroupFor(c.projectPath, projects, home, projectAliases).name);
+    }
+    return [...map.entries()].map(([key, name]) => ({ key, name }));
+  }, [projects, providerChats, home, projectAliases]);
+
+  const handleDeleteSelected = async () => {
+    const items = selectedConvs;
+    if (!items.length) return;
+    const count = items.length;
+    const hasLocal = items.some((c) => c.source === "local" || c.id.startsWith("local:"));
+    const ok = window.confirm(
+      `Delete ${count} selected chat${count === 1 ? "" : "s"}?\n\n${
+        hasLocal ? "Local live sessions will be permanently deleted. " : ""
+      }Imported CLI history is only hidden in Trailmeet; your original provider history is not modified.`,
+    );
+    if (!ok) return;
+    const removed = await deleteConversations(items);
+    if (removed > 0) {
+      pushToast(`${removed} chat${removed === 1 ? "" : "s"} deleted`, "info");
+      exitSelection();
+      await loadAllChats();
+    } else {
+      pushToast("Could not delete selected chats", "error");
+    }
+  };
+
+  const handleMoveSelected = async (targetKey: string | null) => {
+    const items = selectedConvs;
+    if (!items.length) return;
+    setMoveDialogOpen(false);
+    const target = targetKey === "__none__" ? null : targetKey;
+    const ok = await moveConversations(items, target);
+    if (!ok) {
+      pushToast("Could not move selected chats", "error");
+      return;
+    }
+    const destName = target ? (moveTargets.find((t) => t.key === target)?.name ?? projectGroupFor(target, projects, home, projectAliases).name) : "No project";
+    pushToast(`Moved ${items.length} chat${items.length === 1 ? "" : "s"} to ${destName}`, "success");
+    exitSelection();
+    await loadAllChats();
+  };
+
+  const selectToggleButton = (
+    <button
+      type="button"
+      onClick={() => {
+        if (selectionMode) exitSelection();
+        else {
+          setSelectionMode(true);
+          setSelectedIds(new Set());
+        }
+      }}
+      title={selectionMode ? "Finish selecting" : "Select multiple chats"}
+      aria-pressed={selectionMode}
+      className={`px-1.5 py-0.5 rounded border font-label text-label-sm transition-colors ${
+        selectionMode
+          ? "border-light-primary bg-light-primary/10 text-light-primary"
+          : "border-light-outline-variant text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+      }`}
+    >
+      {selectionMode ? "Done" : "Select"}
+    </button>
+  );
+
+  const renderSelectionBar = () => (
+    <div className="mx-gutter-sm mb-1 px-gutter-sm py-1.5 rounded-md bg-light-surface-container-lowest border border-light-outline-variant flex items-center gap-1.5 shrink-0">
+      <label className="inline-flex items-center gap-1 cursor-pointer font-label text-label-sm text-light-on-surface">
+        <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAll} style={{ accentColor: "oklch(var(--c-brand))" }} />
+        All
+      </label>
+      <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">{selectedConvs.length}</span>
+      <div className="flex-1 min-w-0" />
+      <button
+        type="button"
+        disabled={!selectedConvs.length}
+        onClick={() => setMoveDialogOpen(true)}
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-light-outline-variant font-label text-label-sm text-light-on-surface hover:bg-light-surface-container disabled:opacity-40"
+        title="Move selected chats to another project"
+      >
+        <Ms name="folder_open" className="text-[13px]" /> Move
+      </button>
+      <button
+        type="button"
+        disabled={!selectedConvs.length}
+        onClick={() => void handleDeleteSelected()}
+        className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-light-outline-variant font-label text-label-sm text-light-error hover:bg-light-error-container/40 disabled:opacity-40"
+        title="Delete selected chats"
+      >
+        <Ms name="delete" className="text-[13px]" /> Delete
+      </button>
+      <button
+        type="button"
+        onClick={exitSelection}
+        className="px-1.5 py-0.5 rounded font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+      >
+        Done
+      </button>
+    </div>
+  );
+
   const selectProvider = (id: ProviderId) => {
     if (view === "shell") setView("workspace");
     setActiveProvider(id);
@@ -344,29 +483,65 @@ export function LeftRail() {
     const { showTime = true, projectChild = false } = opts;
     const isActive = activeView === "workspace" && activeConversationId === c.id;
     const isRunningHere = running.some((r) => r.conversationId === c.id);
+    const isSelected = selectedIds.has(c.id);
     return (
-      <button
+      <div
         key={c.id}
-        type="button"
-        title={c.title}
-        onClick={() => openConversation(c)}
+        role="button"
+        tabIndex={0}
+        title={selectionMode ? (isSelected ? "Click to deselect" : "Click to select") : c.title}
+        aria-pressed={selectionMode ? isSelected : undefined}
+        onClick={() => (selectionMode ? toggleSelect(c.id) : openConversation(c))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            if (selectionMode) toggleSelect(c.id);
+            else void openConversation(c);
+          }
+        }}
         onContextMenu={(e) => openChatMenu(e, c)}
-        className={`w-full flex items-start justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded-md text-left transition-colors duration-state-change ease-state-change ${
-          isActive ? "bg-light-surface-container-lowest border border-light-outline-variant" : "hover:bg-light-surface-container border border-transparent"
+        className={`group/chat w-full flex items-start justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded-md text-left transition-colors duration-state-change ease-state-change border cursor-pointer ${
+          selectionMode && isSelected
+            ? "bg-light-primary/10 border-light-primary/50"
+            : isActive
+              ? "bg-light-surface-container-lowest border-light-outline-variant"
+              : "hover:bg-light-surface-container border-transparent"
         }`}
       >
         <span className="flex items-start gap-1.5 min-w-0 flex-1">
-          {isRunningHere && <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse shrink-0 mt-[7px]" aria-hidden="true" />}
+          {selectionMode && (
+            <Ms
+              name={isSelected ? "check_box" : "check_box_outline_blank"}
+              className={`text-[16px] shrink-0 mt-px ${isSelected ? "text-light-primary" : "text-light-on-surface-variant"}`}
+            />
+          )}
+          {!selectionMode && isRunningHere && <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse shrink-0 mt-[7px]" aria-hidden="true" />}
           <span
             className={`font-label text-label-sm leading-snug line-clamp-2 ${
-              projectChild && !isActive ? "text-light-on-surface-variant" : "text-light-on-surface"
+              projectChild && !isActive && !isSelected ? "text-light-on-surface-variant" : "text-light-on-surface"
             }`}
           >
             {c.title || "Untitled conversation"}
           </span>
         </span>
-        {showTime && <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums shrink-0 pt-px">{relativeTime(c.updatedAt)}</span>}
-      </button>
+        {!selectionMode && (
+          <span className="flex items-center gap-0.5 shrink-0 pt-px">
+            {showTime && <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums group-hover/chat:hidden">{relativeTime(c.updatedAt)}</span>}
+            <button
+              type="button"
+              title="Rename chat"
+              aria-label="Rename chat"
+              onClick={(e) => {
+                e.stopPropagation();
+                beginRename({ kind: "chat", conv: c, current: c.title || "Untitled conversation", value: c.title || "Untitled conversation" });
+              }}
+              className="hidden group-hover/chat:inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+            >
+              <Ms name="edit" className="text-[13px]" />
+            </button>
+          </span>
+        )}
+      </div>
     );
   };
 
@@ -386,16 +561,23 @@ export function LeftRail() {
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-current={active ? "page" : undefined}
                   aria-label={p.name}
                   title={`${p.name} — ${p.installed ? (p.version ? `v${p.version}` : "installed") : "not installed"}${isRunning ? " · running" : ""}${active ? " · active" : ""}`}
                   onClick={() => selectProvider(p.id)}
-                  className={`relative inline-flex items-center justify-center w-10 h-10 rounded-[11px] border transition-all duration-state-change ease-state-change shrink-0 ${
+                  className={`group relative inline-flex items-center justify-center w-10 h-10 rounded-[11px] border transition-all duration-state-change ease-state-change shrink-0 ${
                     active
-                      ? "bg-light-surface-container border-light-outline-variant text-light-on-surface shadow-sm"
+                      ? "bg-light-primary/10 border-light-primary/60 text-light-primary shadow-sm ring-2 ring-light-primary/15 scale-[1.04]"
                       : "bg-light-surface-container-lowest border-light-outline-variant/60 text-light-on-surface hover:bg-light-surface-container hover:border-light-outline-variant"
                   }`}
                 >
-                  <ProviderLogo id={p.id} name={p.name} className={`w-[18px] h-[18px] ${active || p.installed ? "" : "opacity-50"}`} />
+                  {active && (
+                    <span
+                      className="absolute -left-[8px] top-1/2 -translate-y-1/2 h-6 w-1 rounded-full bg-brand shadow-sm"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <ProviderLogo id={p.id} name={p.name} className={`w-[18px] h-[18px] transition-transform ${active ? "scale-105" : ""} ${active || p.installed ? "" : "opacity-50"}`} />
                   {isRunning && <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-brand ring-2 ring-light-surface-container-low" aria-hidden="true" />}
                   {!p.installed && !isRunning && <span className="absolute bottom-1.5 right-1.5 w-1 h-1 rounded-full bg-light-outline" aria-hidden="true" />}
                 </button>
@@ -536,10 +718,14 @@ export function LeftRail() {
             <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant truncate" title={`Chats for ${providerName}`}>
               {providerName} Chats
             </span>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">
-              {filter.trim() ? `${chatChats.length} / ${providerChats.length}` : providerChats.length}
-            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              {selectToggleButton}
+              <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">
+                {filter.trim() ? `${chatChats.length} / ${providerChats.length}` : providerChats.length}
+              </span>
+            </div>
           </div>
+          {selectionMode && renderSelectionBar()}
 
           <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
             {chatChats.map((c) => renderChatRow(c))}
@@ -555,6 +741,7 @@ export function LeftRail() {
               Chats by Project
             </span>
             <div className="flex items-center gap-1 shrink-0">
+              {selectToggleButton}
               <button
                 type="button"
                 onClick={toggleAllGroups}
@@ -583,6 +770,7 @@ export function LeftRail() {
               />
             </label>
           </div>
+          {selectionMode && renderSelectionBar()}
           <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
             {chatsByProject.map((group) => {
               const isCollapsed = !filter.trim() && collapsedGroups.has(group.key);
@@ -686,11 +874,15 @@ export function LeftRail() {
             </label>
           </div>
 
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between">
-            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant">{provider?.name ?? "Provider"} History</span>
+          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between gap-2">
+            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant truncate">{provider?.name ?? "Provider"} History</span>
+            <div className="flex items-center gap-1 shrink-0">
+              {selectToggleButton}
+            </div>
           </div>
+          {selectionMode && renderSelectionBar()}
 
-          <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
+          <div id="session-history-list" className="flex flex-1 flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
             {loading && sessions.length === 0 && (
               <div className="flex items-center gap-2 px-2 py-3 text-light-on-surface-variant font-body text-body-sm">
                 <Ms name="progress_activity" className="text-[14px] animate-spin" />
@@ -705,19 +897,31 @@ export function LeftRail() {
             {filtered.map((s) => {
               const isActive = activeView === "workspace" && view === "providers" && activeConversationId === s.id;
               const isRunningHere = running.some((r) => r.conversationId === s.id);
+              const isSelected = selectedIds.has(s.id);
               return (
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => openConversation(s)}
+                  aria-pressed={selectionMode ? isSelected : undefined}
+                  onClick={() => (selectionMode ? toggleSelect(s.id) : openConversation(s))}
                   onContextMenu={(e) => openChatMenu(e, s)}
-                  className={`w-full flex flex-col gap-0.5 px-gutter-sm py-1.5 rounded text-left transition-colors duration-state-change ease-state-change ${
-                    isActive ? "bg-light-surface-container-lowest border border-light-outline-variant" : "hover:bg-light-surface-container border border-transparent"
+                  className={`w-full flex flex-col gap-0.5 px-gutter-sm py-1.5 rounded text-left transition-colors duration-state-change ease-state-change border ${
+                    selectionMode && isSelected
+                      ? "bg-light-primary/10 border-light-primary/50"
+                      : isActive
+                        ? "bg-light-surface-container-lowest border-light-outline-variant"
+                        : "hover:bg-light-surface-container border-transparent"
                   }`}
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
+                    {selectionMode && (
+                      <Ms
+                        name={isSelected ? "check_box" : "check_box_outline_blank"}
+                        className={`text-[16px] shrink-0 ${isSelected ? "text-light-primary" : "text-light-on-surface-variant"}`}
+                      />
+                    )}
                     <span className="font-label text-label-sm text-light-on-surface leading-snug truncate flex-1">{s.title || "Untitled conversation"}</span>
-                    {isRunningHere && <Ms name="progress_activity" className="text-[14px] text-light-primary animate-spin shrink-0" />}
+                    {!selectionMode && isRunningHere && <Ms name="progress_activity" className="text-[14px] text-light-primary animate-spin shrink-0" />}
                   </span>
                   <span className="flex items-center justify-between gap-2 font-label text-label-sm text-light-on-surface-variant">
                     <span className="truncate">{s.source === "local" ? "live session" : s.model || "imported"}</span>
@@ -853,6 +1057,65 @@ export function LeftRail() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Move selected chats to another project */}
+      {moveDialogOpen && (
+        <div className="fixed inset-0 z-[140] bg-black/30 flex items-start justify-center pt-[18vh] px-4" onClick={() => setMoveDialogOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Move chats to project"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[360px] rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay p-3 flex flex-col gap-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <Ms name="folder_open" className="text-[15px] text-brand shrink-0" />
+              <span className="font-label text-[13px] text-light-on-surface flex-1">
+                Move {selectedConvs.length} chat{selectedConvs.length === 1 ? "" : "s"} to project
+              </span>
+              <button type="button" aria-label="Close" onClick={() => setMoveDialogOpen(false)} className="inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+                <Ms name="close" className="text-[14px]" />
+              </button>
+            </div>
+            <p className="font-body text-[11.5px] leading-snug text-light-on-surface-variant">
+              Changes the project group in Trailmeet only. Files and original provider history are not modified.
+            </p>
+            <div className="max-h-64 overflow-y-auto rounded border border-light-outline-variant divide-y divide-light-outline-variant">
+              <button
+                type="button"
+                onClick={() => void handleMoveSelected("__none__")}
+                className="w-full flex items-center gap-2 px-2.5 py-2 text-left hover:bg-light-surface-container-low transition-colors"
+              >
+                <Ms name="layers" className="text-[15px] text-light-on-surface-variant shrink-0" />
+                <span className="font-label text-[12.5px] text-light-on-surface">No project</span>
+              </button>
+              {moveTargets.map((target) => (
+                <button
+                  key={target.key}
+                  type="button"
+                  onClick={() => void handleMoveSelected(target.key)}
+                  title={target.key}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 text-left hover:bg-light-surface-container-low transition-colors"
+                >
+                  <Ms name="folder" className="text-[15px] text-light-on-surface-variant shrink-0" />
+                  <span className="flex flex-col min-w-0">
+                    <span className="font-label text-[12.5px] text-light-on-surface truncate">{target.name}</span>
+                    <span className="font-mono text-[10.5px] text-light-on-surface-variant truncate">{shortPath(target.key)}</span>
+                  </span>
+                </button>
+              ))}
+              {moveTargets.length === 0 && (
+                <p className="px-2.5 py-2 font-body text-[11.5px] text-light-on-surface-variant">No projects available yet. Add a project first.</p>
+              )}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setMoveDialogOpen(false)} className="px-2.5 py-1 rounded border border-light-outline-variant font-label text-[12px] text-light-on-surface hover:bg-light-surface-container-low">
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -5,6 +5,7 @@ import { useApp } from "@/lib/store";
 import { Ms, ProviderLogo, StatusBadge } from "./ProviderLogo";
 import { dateGroup, formatTokens, relativeTime, shortPath, truncate } from "@/lib/format";
 import { bridge, hasBridge } from "@/lib/bridge";
+import { projectGroupFor } from "@/lib/projectGroups";
 import type { Conversation, Message, ProviderId } from "@/shared/types";
 
 type SortKey = "recent" | "oldest" | "updated";
@@ -24,10 +25,13 @@ function highlight(text: string, query: string) {
 export function HistoryView() {
   const providers = useApp((s) => s.providers);
   const projects = useApp((s) => s.projects);
+  const home = useApp((s) => s.home);
   const openConversation = useApp((s) => s.openConversation);
   const toggleFavorite = useApp((s) => s.toggleFavorite);
   const toggleArchive = useApp((s) => s.toggleArchive);
-  const deleteLocal = useApp((s) => s.deleteLocal);
+  const renameConversation = useApp((s) => s.renameConversation);
+  const deleteConversations = useApp((s) => s.deleteConversations);
+  const moveConversations = useApp((s) => s.moveConversations);
   const pushToast = useApp((s) => s.pushToast);
 
   const [all, setAll] = useState<Conversation[]>([]);
@@ -41,6 +45,11 @@ export function HistoryView() {
   const [messageHits, setMessageHits] = useState<{ conversation: Conversation; message: Message }[]>([]);
   const [searching, setSearching] = useState(false);
   const [syncedAt, setSyncedAt] = useState<number>(Date.now());
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
+  const [renameValue, setRenameValue] = useState("");
 
   const load = async (fresh = false) => {
     if (!hasBridge()) return;
@@ -140,6 +149,89 @@ export function HistoryView() {
     pushToast("History re-indexed from provider storage", "success");
   };
 
+  const selectedConvs = useMemo(() => all.filter((c) => selectedIds.has(c.id)), [all, selectedIds]);
+  const allFilteredSelected = filtered.length > 0 && filtered.every((c) => selectedIds.has(c.id));
+  const toggleSelect = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelectAllFiltered = () =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) for (const c of filtered) next.delete(c.id);
+      else for (const c of filtered) next.add(c.id);
+      return next;
+    });
+  const exitSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+    setMoveOpen(false);
+  };
+
+  const moveTargets = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of projects) map.set(p.directory.replace(/\/+$/, ""), p.name);
+    for (const c of all) {
+      if (!c.projectPath) continue;
+      const key = c.projectPath.replace(/\/+$/, "");
+      if (!map.has(key)) map.set(key, projectGroupFor(c.projectPath, projects, home).name);
+    }
+    return [...map.entries()].map(([key, name]) => ({ key, name }));
+  }, [projects, all, home]);
+
+  const handleDeleteSelected = async () => {
+    const items = selectedConvs;
+    if (!items.length) return;
+    const hasLocal = items.some((c) => c.source === "local" || c.id.startsWith("local:"));
+    const ok = window.confirm(
+      `Delete ${items.length} selected chat${items.length === 1 ? "" : "s"}?\n\n${
+        hasLocal ? "Local live sessions will be permanently deleted. " : ""
+      }Imported CLI history is only hidden in Trailmeet; your original provider history is not modified.`,
+    );
+    if (!ok) return;
+    const removed = await deleteConversations(items);
+    if (!removed) {
+      pushToast("Could not delete selected chats", "error");
+      return;
+    }
+    pushToast(`${removed} chat${removed === 1 ? "" : "s"} deleted`, "info");
+    exitSelection();
+    await load(false);
+  };
+
+  const handleMoveSelected = async (targetKey: string | null) => {
+    const items = selectedConvs;
+    if (!items.length) return;
+    setMoveOpen(false);
+    const target = targetKey === "__none__" ? null : targetKey;
+    const ok = await moveConversations(items, target);
+    if (!ok) {
+      pushToast("Could not move selected chats", "error");
+      return;
+    }
+    const destName = target ? (moveTargets.find((t) => t.key === target)?.name ?? projectGroupFor(target, projects, home).name) : "No project";
+    pushToast(`Moved ${items.length} chat${items.length === 1 ? "" : "s"} to ${destName}`, "success");
+    exitSelection();
+    await load(false);
+  };
+
+  const submitRename = async () => {
+    if (!renameTarget) return;
+    const clean = renameValue.replace(/\s+/g, " ").trim();
+    if (!clean) return;
+    const ok = await renameConversation(renameTarget, clean);
+    if (!ok) {
+      pushToast("Could not rename chat", "error");
+      return;
+    }
+    pushToast("Chat renamed", "success");
+    setRenameTarget(null);
+    await load(false);
+  };
+
   const totalCount = Object.values(providerCounts).reduce((x, y) => x + y, 0);
   return (
     <div className="flex-1 overflow-y-auto flex flex-col min-w-0">
@@ -155,6 +247,25 @@ export function HistoryView() {
             <Ms name="schedule" className="text-[15px]" />
             Synced {relativeTime(syncedAt)}
           </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (selectionMode) exitSelection();
+              else {
+                setSelectionMode(true);
+                setSelectedIds(new Set());
+              }
+            }}
+            aria-pressed={selectionMode}
+            className={`inline-flex items-center gap-1 px-gutter-sm py-1 rounded border font-label text-label-sm transition-colors ${
+              selectionMode
+                ? "border-light-primary bg-light-primary/10 text-light-primary"
+                : "border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container"
+            }`}
+          >
+            <Ms name={selectionMode ? "check_circle" : "check_box_outline_blank"} className="text-[15px]" />
+            {selectionMode ? "Selecting" : "Select"}
+          </button>
           <button
             type="button"
             onClick={refresh}
@@ -250,6 +361,40 @@ export function HistoryView() {
           </button>
         </div>
 
+        {selectionMode && (
+          <div className="mb-gutter-md px-3 py-2 rounded-lg border border-light-primary/40 bg-light-primary/5 flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 cursor-pointer font-label text-label-sm text-light-on-surface">
+              <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAllFiltered} style={{ accentColor: "oklch(var(--c-brand))" }} />
+              Select all shown ({filtered.length})
+            </label>
+            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">{selectedConvs.length} selected</span>
+            <div className="flex-1" />
+            <button
+              type="button"
+              disabled={!selectedConvs.length}
+              onClick={() => setMoveOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container disabled:opacity-40"
+            >
+              <Ms name="folder_open" className="text-[14px]" /> Move to project
+            </button>
+            <button
+              type="button"
+              disabled={!selectedConvs.length}
+              onClick={() => void handleDeleteSelected()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-error hover:bg-light-error-container/40 disabled:opacity-40"
+            >
+              <Ms name="delete" className="text-[14px]" /> Delete
+            </button>
+            <button
+              type="button"
+              onClick={exitSelection}
+              className="px-2 py-1 rounded font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+            >
+              Done
+            </button>
+          </div>
+        )}
+
         {messageHits.length > 0 && query.trim().length >= 2 && (
           <div className="mb-gutter-lg">
             <div className="font-label text-label-sm uppercase tracking-[0.06em] text-light-on-surface-variant mb-2">Message matches {searching ? "· searching…" : `· ${messageHits.length}`}</div>
@@ -295,17 +440,29 @@ export function HistoryView() {
               </div>
               {items.map((c) => {
                 const p = providerMap.get(c.providerId);
+                const isSelected = selectedIds.has(c.id);
                 return (
                   <div
                     key={c.id}
-                    onClick={() => openConversation(c)}
+                    onClick={() => (selectionMode ? toggleSelect(c.id) : openConversation(c))}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") openConversation(c);
+                      if (e.key === "Enter") (selectionMode ? toggleSelect(c.id) : openConversation(c));
                     }}
-                    className="flex items-center gap-3 p-3 mb-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary transition-colors cursor-pointer"
+                    aria-pressed={selectionMode ? isSelected : undefined}
+                    className={`flex items-center gap-3 p-3 mb-1.5 rounded-lg border transition-colors cursor-pointer ${
+                      selectionMode && isSelected
+                        ? "border-light-primary/60 bg-light-primary/10"
+                        : "border-light-outline-variant bg-light-surface-container-lowest hover:border-light-primary"
+                    }`}
                   >
+                    {selectionMode && (
+                      <Ms
+                        name={isSelected ? "check_box" : "check_box_outline_blank"}
+                        className={`text-[19px] shrink-0 ${isSelected ? "text-light-primary" : "text-light-on-surface-variant"}`}
+                      />
+                    )}
                     <span className="w-9 h-9 rounded bg-light-surface-container border border-light-outline-variant inline-flex items-center justify-center text-light-on-surface-variant shrink-0">
                       {p ? <ProviderLogo id={p.id} name={p.name} className="w-[18px] h-[18px]" /> : <Ms name="chat_bubble" className="text-[18px]" />}
                     </span>
@@ -340,6 +497,17 @@ export function HistoryView() {
                     <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
+                        title="Rename chat"
+                        onClick={() => {
+                          setRenameTarget(c);
+                          setRenameValue(c.title || "Untitled conversation");
+                        }}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface"
+                      >
+                        <Ms name="edit" className="text-[15px]" />
+                      </button>
+                      <button
+                        type="button"
                         title={c.favorite ? "Unpin" : "Pin to top"}
                         onClick={() => {
                           toggleFavorite(c);
@@ -360,19 +528,29 @@ export function HistoryView() {
                       >
                         <Ms name="archive" className="text-[15px]" />
                       </button>
-                      {c.source === "local" && (
-                        <button
-                          type="button"
-                          title="Delete local conversation"
-                          onClick={() => {
-                            deleteLocal(c);
+                      <button
+                        type="button"
+                        title="Delete chat"
+                        onClick={async () => {
+                          const isLocal = c.source === "local" || c.id.startsWith("local:");
+                          const ok = window.confirm(
+                            `Delete chat "${c.title || "Untitled conversation"}"?\n\n${
+                              isLocal ? "This permanently deletes the local conversation." : "It will be hidden in Trailmeet. Your original provider history is not modified."
+                            }`,
+                          );
+                          if (!ok) return;
+                          const removed = await deleteConversations([c]);
+                          if (removed > 0) {
                             setAll((prev) => prev.filter((x) => x.id !== c.id));
-                          }}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-error"
-                        >
-                          <Ms name="delete" className="text-[15px]" />
-                        </button>
-                      )}
+                            pushToast("Chat deleted", "info");
+                          } else {
+                            pushToast("Could not delete chat", "error");
+                          }
+                        }}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-error"
+                      >
+                        <Ms name="delete" className="text-[15px]" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => openConversation(c)}
@@ -389,6 +567,107 @@ export function HistoryView() {
           ))
         )}
       </div>
+
+      {renameTarget && (
+        <div className="fixed inset-0 z-[140] bg-black/30 flex items-start justify-center pt-[18vh] px-4" onClick={() => setRenameTarget(null)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitRename();
+            }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rename chat"
+            className="w-full max-w-[340px] rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay p-3 flex flex-col gap-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <Ms name="edit" className="text-[15px] text-brand shrink-0" />
+              <span className="font-label text-[13px] text-light-on-surface flex-1">Rename chat</span>
+              <button type="button" aria-label="Close" onClick={() => setRenameTarget(null)} className="inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+                <Ms name="close" className="text-[14px]" />
+              </button>
+            </div>
+            <p className="font-body text-[11.5px] leading-snug text-light-on-surface-variant">Changes the display title in Trailmeet. Original provider history is not modified.</p>
+            <input
+              autoFocus
+              type="text"
+              value={renameValue}
+              maxLength={200}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setRenameTarget(null);
+              }}
+              aria-label="Chat title"
+              className="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-2 py-1.5 font-body text-[13px] text-light-on-surface focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/30"
+            />
+            <div className="flex items-center justify-end gap-1.5 pt-0.5">
+              <button type="button" onClick={() => setRenameTarget(null)} className="px-2.5 py-1 rounded border border-light-outline-variant font-label text-[12px] text-light-on-surface hover:bg-light-surface-container-low">
+                Cancel
+              </button>
+              <button type="submit" disabled={!renameValue.trim() || renameValue.trim() === renameTarget.title} className="px-2.5 py-1 rounded bg-brand text-white font-label text-[12px] hover:opacity-90 disabled:opacity-40">
+                Rename
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {moveOpen && (
+        <div className="fixed inset-0 z-[140] bg-black/30 flex items-start justify-center pt-[18vh] px-4" onClick={() => setMoveOpen(false)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Move chats to project"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[360px] rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay p-3 flex flex-col gap-2.5"
+          >
+            <div className="flex items-center gap-1.5">
+              <Ms name="folder_open" className="text-[15px] text-brand shrink-0" />
+              <span className="font-label text-[13px] text-light-on-surface flex-1">
+                Move {selectedConvs.length} chat{selectedConvs.length === 1 ? "" : "s"} to project
+              </span>
+              <button type="button" aria-label="Close" onClick={() => setMoveOpen(false)} className="inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container">
+                <Ms name="close" className="text-[14px]" />
+              </button>
+            </div>
+            <p className="font-body text-[11.5px] leading-snug text-light-on-surface-variant">Changes the project group in Trailmeet only. Files and original provider history are not modified.</p>
+            <div className="max-h-64 overflow-y-auto rounded border border-light-outline-variant divide-y divide-light-outline-variant">
+              <button
+                type="button"
+                onClick={() => void handleMoveSelected("__none__")}
+                className="w-full flex items-center gap-2 px-2.5 py-2 text-left hover:bg-light-surface-container-low transition-colors"
+              >
+                <Ms name="layers" className="text-[15px] text-light-on-surface-variant shrink-0" />
+                <span className="font-label text-[12.5px] text-light-on-surface">No project</span>
+              </button>
+              {moveTargets.map((target) => (
+                <button
+                  key={target.key}
+                  type="button"
+                  onClick={() => void handleMoveSelected(target.key)}
+                  title={target.key}
+                  className="w-full flex items-center gap-2 px-2.5 py-2 text-left hover:bg-light-surface-container-low transition-colors"
+                >
+                  <Ms name="folder" className="text-[15px] text-light-on-surface-variant shrink-0" />
+                  <span className="flex flex-col min-w-0">
+                    <span className="font-label text-[12.5px] text-light-on-surface truncate">{target.name}</span>
+                    <span className="font-mono text-[10.5px] text-light-on-surface-variant truncate">{shortPath(target.key)}</span>
+                  </span>
+                </button>
+              ))}
+              {moveTargets.length === 0 && (
+                <p className="px-2.5 py-2 font-body text-[11.5px] text-light-on-surface-variant">No projects available yet. Add a project first.</p>
+              )}
+            </div>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setMoveOpen(false)} className="px-2.5 py-1 rounded border border-light-outline-variant font-label text-[12px] text-light-on-surface hover:bg-light-surface-container-low">
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

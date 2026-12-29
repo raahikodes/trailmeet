@@ -12,6 +12,8 @@ const DEFAULT_STORE: AppStoreData = {
     conversationTitles: {},
     hiddenConversations: {},
     projectAliases: {},
+    conversationProjects: {},
+    quickRuns: [],
     hiddenProviders: [],
     activeProjectId: null,
     defaultProvider: "opencode",

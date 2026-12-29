@@ -5,6 +5,7 @@ const api = {
     info: () => ipcRenderer.invoke("app:info"),
     exportData: (data: string) => ipcRenderer.invoke("app:exportData", data),
     shellInfo: () => ipcRenderer.invoke("app:shellInfo"),
+    checkUpdate: () => ipcRenderer.invoke("updates:check"),
   },
   providers: {
     list: () => ipcRenderer.invoke("providers:list"),
@@ -33,6 +34,7 @@ const api = {
       ipcRenderer.invoke("history:messages", args),
     search: (args: { query: string; providers?: string[] }) => ipcRenderer.invoke("history:search", args),
     invalidate: (providerId?: string) => ipcRenderer.invoke("history:invalidate", providerId),
+    move: (ids: string[], projectPath: string | null) => ipcRenderer.invoke("conversations:move", { ids, projectPath }),
   },
   local: {
     save: (conv: any) => ipcRenderer.invoke("local:save", conv),
@@ -93,6 +95,7 @@ const api = {
     gitDiscard: (directory: string, files: { path: string; untracked?: boolean }[]) => ipcRenderer.invoke("projects:gitDiscard", directory, files),
     gitCommit: (directory: string, message: string) => ipcRenderer.invoke("projects:gitCommit", directory, message),
     scripts: (directory: string) => ipcRenderer.invoke("projects:scripts", directory),
+    quickContext: (directory: string) => ipcRenderer.invoke("projects:quickContext", directory),
   },
   files: {
     read: (args: { projectDir: string; path: string }) => ipcRenderer.invoke("files:read", args),
