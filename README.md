@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" width="104" height="104" alt="Trailmeet logo — trails meeting at one point" />
+  <img src="docs/logo.svg" width="104" height="104" alt="Trailmeet logo — two orbital relay rings overlapping in a mint glow" />
 </p>
 
 <h1 align="center">Trailmeet</h1>
