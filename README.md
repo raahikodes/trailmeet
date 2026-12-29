@@ -56,9 +56,19 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 
 **Latest release:** [Trailmeet v0.1.0 for macOS (Apple Silicon)](https://github.com/raahikodes/trailmeet/releases/latest/download/Trailmeet-0.1.0-arm64.dmg) · [All releases](https://github.com/raahikodes/trailmeet/releases)
 
+### Install from Terminal (no Gatekeeper prompt)
+
+```bash
+curl -fsSL https://github.com/raahikodes/trailmeet/releases/latest/download/install.sh | bash
+```
+
+This downloads the latest DMG, verifies the app's code signature, installs **Trailmeet** to `/Applications`, removes the browser quarantine flag and opens it. Supported on Apple Silicon macOS 13+.
+
+### Install from the DMG
+
 1. Download `Trailmeet-0.1.0-arm64.dmg`.
 2. Open the DMG and drag **Trailmeet** to **Applications**.
-3. A Developer ID signed and notarized release opens with no extra steps. Until those Apple credentials are configured (see [Release signing](#release-signing-open-on-any-mac-without-gatekeeper-warnings)), the DMG is ad-hoc signed and macOS blocks the first launch — either:
+3. A Developer ID signed and notarized release opens with no extra steps. Until those Apple credentials are configured (see [Release signing](#release-signing-open-on-any-mac-without-gatekeeper-warnings)), the DMG is ad-hoc signed and macOS blocks the first browser-downloaded launch — either:
    - open **System Settings → Privacy & Security**, scroll down to Security and click **Open Anyway** for Trailmeet, then confirm; or
    - clear the download quarantine from Terminal and open the app:
      ```bash
