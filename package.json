@@ -1,8 +1,8 @@
 {
   "name": "trailmeet",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Trailmeet \u2014 a local-first desktop workspace for AI coding agent CLIs: OpenCode, Codex, Claude Code, Antigravity, Gemini CLI, Aider and Cursor CLI.",
+  "description": "Trailmeet — a local-first desktop workspace for AI coding agent CLIs: OpenCode, Codex, Claude Code, Antigravity, Gemini CLI, Aider and Cursor CLI.",
   "main": "dist-electron/main.cjs",
   "author": "Rahul Kumawat",
   "license": "MIT",
@@ -17,9 +17,10 @@
     "dist": "npm run build && electron-builder --mac dmg",
     "test:git": "node scripts/test-git.mjs",
     "test:setup": "node scripts/test-installer.mjs",
-    "test": "npm run test:git && npm run test:setup && npm run test:providers",
+    "test": "npm run test:git && npm run test:setup && npm run test:providers && npm run test:updates",
     "dist:dir": "npm run build && electron-builder --dir",
-    "test:providers": "node scripts/test-providers.mjs"
+    "test:providers": "node scripts/test-providers.mjs",
+    "test:updates": "node scripts/test-updates.mjs"
   },
   "dependencies": {
     "@lydell/node-pty": "^1.2.0-beta.19"

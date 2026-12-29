@@ -16,6 +16,7 @@ import { HandoffModal } from "./HandoffModal";
 import { AddCliModal } from "./AddCliModal";
 import { AgentSetupModal } from "./AgentSetupModal";
 import { Toasts } from "./Toasts";
+import { UpdateAlert } from "./UpdateAlert";
 import { bridge, hasBridge } from "@/lib/bridge";
 import { Ms } from "./ProviderLogo";
 import { TrailmeetLogo } from "./TrailmeetLogo";
@@ -154,6 +155,7 @@ export default function AppShell() {
   return (
     <div className="h-screen w-screen flex flex-col bg-light-background text-light-on-surface font-body overflow-hidden">
       <TitleBar />
+      <UpdateAlert />
       <div className="flex-1 flex min-h-0">
         <LeftRail />
         <div className="flex-1 flex min-w-0 min-h-0">

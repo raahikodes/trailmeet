@@ -7,12 +7,14 @@ import { PROVIDER_DEFS, detectProvider, getAllProviderDefs, getDef, gitInfo, git
 import { cancelAllInstalls, cancelInstall, getProviderSetupInfo, hasSetupRecipe, startInstall } from "./lib/installer";
 import {
   getPackageScripts,
+  getProjectQuickContext,
   listProjectTree,
   projectFileExists,
   readProjectFile,
   searchProject,
   writeProjectFile,
 } from "./lib/files";
+import { checkForUpdate } from "./lib/updates";
 import {
   applyHunk,
   commitChanges,
@@ -201,14 +203,21 @@ function mergeLocal(providerId: ProviderId, convs: any[]) {
   const archived = store.preferences.archived;
   const titles = store.preferences.conversationTitles ?? {};
   const hidden = store.preferences.hiddenConversations ?? {};
+  const projectOverrides = store.preferences.conversationProjects ?? {};
   const merged = [...local, ...convs]
     .filter((c) => !hidden[c.id])
-    .map((c) => ({
-      ...c,
-      title: titles[c.id] ?? c.title,
-      favorite: Boolean(favorites[c.id]),
-      archived: Boolean(archived[c.id]) || c.archived,
-    }));
+    .map((c) => {
+      const hasProjectOverride = Object.prototype.hasOwnProperty.call(projectOverrides, c.id);
+      const projectPath = hasProjectOverride ? (projectOverrides[c.id] || null) : (c.projectPath || null);
+      return {
+        ...c,
+        title: titles[c.id] ?? c.title,
+        projectPath,
+        directory: projectPath,
+        favorite: Boolean(favorites[c.id]),
+        archived: Boolean(archived[c.id]) || c.archived,
+      };
+    });
   merged.sort((a, b) => b.updatedAt - a.updatedAt);
   return merged;
 }
@@ -416,6 +425,23 @@ function registerIpc() {
     return true;
   });
 
+  ipcMain.handle("conversations:move", (_e, args: { ids?: string[]; projectPath?: string | null }) => {
+    const ids = Array.isArray(args?.ids) ? args.ids.filter((id): id is string => typeof id === "string" && Boolean(id)) : [];
+    const target = args?.projectPath ? expandHome(String(args.projectPath)) : null;
+    if (!ids.length) return { ok: false, projectPath: target };
+    mutateStore((d) => {
+      const overrides = { ...(d.preferences.conversationProjects ?? {}) };
+      for (const id of ids) overrides[id] = target;
+      d.preferences.conversationProjects = overrides;
+      for (const local of d.localConversations) {
+        if (ids.includes(local.id)) local.projectPath = target || "";
+      }
+    });
+    return { ok: true, projectPath: target };
+  });
+
+  ipcMain.handle("updates:check", () => checkForUpdate(app.getVersion()));
+
   ipcMain.handle("prefs:get", () => loadStore().preferences);
   ipcMain.handle("prefs:set", (_e, patch: any) => {
     const prefs = setPreferences(patch);
@@ -540,6 +566,7 @@ function registerIpc() {
   ipcMain.handle("projects:gitDiscard", (_e, directory: string, files: { path: string; untracked?: boolean }[]) => gitAction(directory, (dir) => discardPaths(dir, files)));
   ipcMain.handle("projects:gitCommit", (_e, directory: string, message: string) => gitAction(directory, (dir) => commitChanges(dir, message)));
   ipcMain.handle("projects:scripts", (_e, directory: string) => getPackageScripts(directory));
+  ipcMain.handle("projects:quickContext", (_e, directory: string) => getProjectQuickContext(directory));
   ipcMain.handle("files:tree", (_e, directory: string) => listProjectTree(directory));
   ipcMain.handle("files:search", (_e, directory: string, query: string) => searchProject(directory, query));
   ipcMain.handle("app:shellInfo", () => {

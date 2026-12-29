@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { FileTreeNode, PackageScript, SearchMatch } from "../../src/shared/types";
+import { FileTreeNode, PackageScript, QuickRunContext, SearchMatch } from "../../src/shared/types";
 import { expandHome } from "./util";
 
 /* ------------------------- File tree & project search -------------------- */
@@ -103,6 +103,33 @@ export function getPackageScripts(directoryInput: string): { name?: string; vers
   } catch {
     return { scripts: [] };
   }
+}
+
+export function getProjectQuickContext(directoryInput: string): QuickRunContext {
+  const root = expandHome(directoryInput || "");
+  const exists = (relative: string) => Boolean(root) && existsSync(path.join(root, relative));
+  let venv: string | null = null;
+  for (const candidate of [".venv", "venv", "env"]) {
+    if (exists(path.join(candidate, "bin", "activate")) || exists(path.join(candidate, "Scripts", "activate"))) {
+      venv = candidate;
+      break;
+    }
+  }
+  let pythonFiles = false;
+  try {
+    if (root && existsSync(root)) {
+      pythonFiles = readdirSync(root, { withFileTypes: true }).some((entry) => entry.isFile() && /\.(py|ipynb)$/i.test(entry.name));
+    }
+  } catch {
+    pythonFiles = false;
+  }
+  return {
+    scripts: getPackageScripts(root).scripts,
+    hasRequirements: exists("requirements.txt"),
+    hasPyproject: exists("pyproject.toml"),
+    venv,
+    pythonFiles: pythonFiles || exists("requirements.txt") || exists("pyproject.toml") || exists("setup.py"),
+  };
 }
 
 /** Resolve a path inside a project directory, guarding against path traversal. */
