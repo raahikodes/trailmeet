@@ -54,7 +54,7 @@ It is **not** another agent or model wrapper: Trailmeet drives the real `opencod
 
 ## Download & install
 
-**Latest release:** [Trailmeet v0.2.0 for macOS (Apple Silicon)](https://github.com/raahikodes/trailmeet/releases/latest/download/Trailmeet-0.2.0-arm64.dmg) · [All releases](https://github.com/raahikodes/trailmeet/releases)
+**Latest release:** [Trailmeet v0.2.1 for macOS (Apple Silicon)](https://github.com/raahikodes/trailmeet/releases/latest/download/Trailmeet-0.2.1-arm64.dmg) · [All releases](https://github.com/raahikodes/trailmeet/releases)
 
 ### Install from Terminal (no Gatekeeper prompt)
 
@@ -66,7 +66,7 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 
 ### Install from the DMG
 
-1. Download `Trailmeet-0.2.0-arm64.dmg`.
+1. Download `Trailmeet-0.2.1-arm64.dmg`.
 2. Open the DMG and drag **Trailmeet** to **Applications**.
 3. A Developer ID signed and notarized release opens with no extra steps. Until those Apple credentials are configured (see [Release signing](#release-signing-open-on-any-mac-without-gatekeeper-warnings)), the DMG is ad-hoc signed and macOS blocks the first browser-downloaded launch — either:
    - open **System Settings → Privacy & Security**, scroll down to Security and click **Open Anyway** for Trailmeet, then confirm; or
@@ -83,7 +83,7 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 - Git for the Source Control and diff features (optional for plain project folders)
 - Building from source: Node.js 20+ (22 recommended), npm and Git
 
-> Prefer another OS? Trailmeet is an Electron + Next.js app. Build from source with `npm run build && npm run dist` — Windows/Linux packaging is community-supported and not part of the v0.2.0 DMG.
+> Prefer another OS? Trailmeet is an Electron + Next.js app. Build from source with `npm run build && npm run dist` — Windows/Linux packaging is community-supported and not part of the v0.2.1 DMG.
 
 ## Screenshots
 
@@ -327,7 +327,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + CLI and IDE transcript logs. Only conversations in the Antigravity CLI conversation store can be resumed natively with `agy --conversation <id>`. Imported Antigravity IDE sessions can't be resumed in place, so sending a message forks them into a **new Antigravity CLI session seeded with the conversation transcript as context** (trimmed to a safe budget); the original IDE history stays read-only. If the first forked run fails, the next attempt re-seeds the same context.
 - **Custom CLIs:** prompts are sent on stdin; history import is not available for custom commands.
 - **Token/context usage:** shown only when the connected CLI reports it.
-- **macOS DMG:** v0.2.0 is ad-hoc signed (not Developer ID signed or notarized) and built for Apple Silicon; on first launch use **System Settings → Privacy & Security → Open Anyway** or clear the quarantine attribute as shown in [Download & install](#download--install).
+- **macOS DMG:** v0.2.1 is ad-hoc signed (not Developer ID signed or notarized) and built for Apple Silicon; on first launch use **System Settings → Privacy & Security → Open Anyway** or clear the quarantine attribute as shown in [Download & install](#download--install).
 - **Auth detection:** inferred from provider credential files; secrets are never displayed or logged.
 - **Generated commit messages** are deterministic summaries of the staged diff — Trailmeet never starts an agent or network call on its own for them.
 - **Remote operations** use your system Git credentials (`GIT_TERMINAL_PROMPT=0`); interactive credential prompts are intentionally disabled.
@@ -350,7 +350,7 @@ Yes. Projects can be regular folders; Git source control and diffs are optional 
 Trailmeet opens real terminal panes and runs each CLI as its own process; use the Compare mode to ask several agents the same prompt and the Shell tabs/split view for parallel runs. Worktree orchestration is left to the CLIs themselves so native behavior is preserved.
 
 **Why does macOS warn when opening the DMG?**  
-The v0.2.0 DMG is ad-hoc signed, not Developer ID signed or notarized, because Apple Developer notarization requires a paid Apple Developer account. macOS therefore asks for confirmation on first launch: use **System Settings → Privacy & Security → Open Anyway**, or clear the quarantine attribute as shown in [Download & install](#download--install). The app bundle itself has a valid ad-hoc signature, so it should no longer be reported as “damaged”.
+The v0.2.1 DMG is ad-hoc signed, not Developer ID signed or notarized, because Apple Developer notarization requires a paid Apple Developer account. macOS therefore asks for confirmation on first launch: use **System Settings → Privacy & Security → Open Anyway**, or clear the quarantine attribute as shown in [Download & install](#download--install). The app bundle itself has a valid ad-hoc signature, so it should no longer be reported as “damaged”.
 
 **How do I contribute or report a bug?**  
 Open an issue using the templates, or fork the repo and send a pull request. `main` requires a PR, passing `verify` CI and at least one approval — see [Contributing](#contributing--branch-protection).
