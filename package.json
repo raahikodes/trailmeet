@@ -1,6 +1,6 @@
 {
   "name": "trailmeet",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Trailmeet — a local-first desktop workspace for AI coding agent CLIs: OpenCode, Codex, Claude Code, Antigravity, Gemini CLI, Aider and Cursor CLI.",
   "main": "dist-electron/main.cjs",

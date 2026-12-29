@@ -31,9 +31,13 @@ export function TitleBar() {
   const smallBtn =
     "inline-flex items-center justify-center w-6 h-6 rounded transition-colors duration-state-change ease-state-change";
 
+  const isMac = platform === "darwin";
+
   return (
     <header
-      className="h-11 border-b border-light-outline-variant bg-light-surface-container-lowest px-gutter-lg flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag"
+      className={`h-11 border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag ${
+        isMac ? "pl-[86px] pr-gutter-lg" : "px-gutter-lg"
+      }`}
     >
       <div className="flex items-center gap-gutter-sm min-w-0 titlebar-no-drag">
         <button type="button" className="flex items-center gap-2 shrink-0" onClick={() => setView("workspace")} title="Trailmeet home">

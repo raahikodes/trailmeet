@@ -8,6 +8,17 @@ export function relativeTime(ts: number): string {
   return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+/** Compact relative time for fixed-width list slots (now, 12m, 3h, 4d, Dec 29). */
+export function relativeTimeCompact(ts: number): string {
+  const diff = Date.now() - ts;
+  const abs = Math.abs(diff);
+  if (abs < 45_000) return "now";
+  if (abs < 3_600_000) return `${Math.round(abs / 60_000)}m`;
+  if (abs < 86_400_000) return `${Math.round(abs / 3_600_000)}h`;
+  if (abs < 7 * 86_400_000) return `${Math.round(abs / 86_400_000)}d`;
+  return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 export function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }

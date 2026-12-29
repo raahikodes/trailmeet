@@ -113,8 +113,8 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: "#F8FAFC",
     title: "Trailmeet — Local AI Coding Agent Workspace",
-    titleBarStyle: process.platform === "darwin" ? "customButtonsOnHover" : "default",
-    trafficLightPosition: { x: 14, y: 14 },
+    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
+    trafficLightPosition: { x: 16, y: 15 },
     vibrancy: undefined,
     show: false,
     webPreferences: {

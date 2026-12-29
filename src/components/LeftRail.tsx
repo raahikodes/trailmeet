@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useActiveProvider } from "@/lib/store";
 import { Ms, ProviderLogo } from "./ProviderLogo";
-import { basename, relativeTime, shortPath } from "@/lib/format";
+import { basename, relativeTime, relativeTimeCompact, shortPath } from "@/lib/format";
 import { bridge, hasBridge } from "@/lib/bridge";
 import type { Conversation, ProviderId } from "@/shared/types";
 import { projectGroupFor, type ProjectGroup } from "@/lib/projectGroups";
@@ -525,8 +525,15 @@ export function LeftRail() {
           </span>
         </span>
         {!selectionMode && (
-          <span className="flex items-center gap-0.5 shrink-0 pt-px">
-            {showTime && <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums group-hover/chat:hidden">{relativeTime(c.updatedAt)}</span>}
+          <span className="relative flex items-center justify-end shrink-0 w-10 h-5 mt-px">
+            {showTime && (
+              <span
+                className="font-label text-[10px] leading-none text-light-on-surface-variant tabular-nums whitespace-nowrap transition-opacity duration-150 group-hover/chat:opacity-0"
+                title={relativeTime(c.updatedAt)}
+              >
+                {relativeTimeCompact(c.updatedAt)}
+              </span>
+            )}
             <button
               type="button"
               title="Rename chat"
@@ -535,7 +542,7 @@ export function LeftRail() {
                 e.stopPropagation();
                 beginRename({ kind: "chat", conv: c, current: c.title || "Untitled conversation", value: c.title || "Untitled conversation" });
               }}
-              className="hidden group-hover/chat:inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+              className="absolute inset-y-0 right-0 inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container opacity-0 group-hover/chat:opacity-100 focus-visible:opacity-100 transition-opacity"
             >
               <Ms name="edit" className="text-[13px]" />
             </button>
