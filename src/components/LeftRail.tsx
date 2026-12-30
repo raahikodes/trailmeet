@@ -508,12 +508,13 @@ export function LeftRail() {
     if (clean) renameTerminalTab(id, clean);
   };
 
-  // Only the four working sections live in the left sidebar switcher; Shell opens from the workspace header / ⌘`.
+  // Five working sections live in the left sidebar switcher: Chats, History, Projects, Agents and Terminal.
   const navItems = [
     { key: "workspace", icon: "chat_bubble", label: "Chats", active: view === "workspace", onClick: () => setView("workspace") },
     { key: "history", icon: "history", label: "History", active: view === "history", onClick: () => setView("history") },
     { key: "projects", icon: "folder", label: "Projects", active: view === "projects", onClick: () => setView("projects") },
     { key: "providers", icon: "hub", label: "Agents", active: view === "providers", onClick: () => setView("providers") },
+    { key: "shell", icon: "terminal", label: "Terminal", active: view === "shell", onClick: () => setView("shell") },
   ];
 
   const renderChatRow = (c: Conversation, opts: { showTime?: boolean; projectChild?: boolean } = {}) => {
@@ -670,9 +671,9 @@ export function LeftRail() {
               </button>
             </div>
 
-            {/* Compact 4-icon mode switcher (Chats / History / Projects / Agents — no terminal tab here) */}
+            {/* Compact 5-icon mode switcher (Chats / History / Projects / Agents / Terminal) */}
             <div className="px-gutter-md pb-gutter-md pt-gutter-xs shrink-0">
-              <div role="tablist" aria-label="Sidebar views" className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-light-surface-container/80 border border-light-outline-variant/30">
+              <div role="tablist" aria-label="Sidebar views" className="grid grid-cols-5 gap-1 p-1 rounded-lg bg-light-surface-container/80 border border-light-outline-variant/30">
                 {navItems.map((item) => (
                   <button
                     key={item.key}
