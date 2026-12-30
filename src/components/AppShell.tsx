@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useApp } from "@/lib/store";
-import { TitleBar } from "./TitleBar";
 import { LeftRail } from "./LeftRail";
 import { Workspace } from "./Workspace";
 import { InspectorPanel } from "./InspectorPanel";
@@ -153,13 +152,12 @@ export default function AppShell() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-light-background text-light-on-surface font-body overflow-hidden">
-      <TitleBar />
+    <div className="h-screen w-screen flex flex-col bg-light-surface-container-lowest text-light-on-surface font-body overflow-hidden">
       <UpdateAlert />
       <div className="flex-1 flex min-h-0">
         <LeftRail />
         <div className="flex-1 flex min-w-0 min-h-0">
-          <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-background">
+          <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest">
             {!ready ? (
               <div className="flex-1 flex items-center justify-center gap-2 text-light-on-surface-variant font-body text-body-sm">
                 <Ms name="progress_activity" className="text-[20px] text-light-primary animate-spin" />

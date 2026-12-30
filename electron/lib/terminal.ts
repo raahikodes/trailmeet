@@ -1,5 +1,6 @@
 import { BrowserWindow } from "electron";
-import { spawn, ChildProcess } from "node:child_process";
+import { execFile, spawn, ChildProcess } from "node:child_process";
+import { readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { augmentedPath, expandHome } from "./util";
 
@@ -30,9 +31,53 @@ interface TerminalSession {
   pid: number | null;
   shell: string;
   startedAt: number;
+  cwdTimer?: NodeJS.Timeout;
 }
 
 const sessions = new Map<string, TerminalSession>();
+
+function removeSession(id: string): void {
+  const session = sessions.get(id);
+  if (session?.cwdTimer) clearInterval(session.cwdTimer);
+  sessions.delete(id);
+}
+
+/** Ask the OS for a live process's current working directory. */
+function readProcessCwd(pid: number): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (!pid) return resolve(null);
+    if (process.platform === "linux") {
+      try {
+        resolve(readlinkSync(`/proc/${pid}/cwd`));
+      } catch {
+        resolve(null);
+      }
+      return;
+    }
+    if (process.platform !== "darwin") return resolve(null);
+    execFile("/usr/sbin/lsof", ["-a", "-p", String(pid), "-d", "cwd", "-Fn"], { timeout: 2000 }, (err, stdout) => {
+      if (err) return resolve(null);
+      const line = String(stdout || "").split("\n").find((entry) => entry.startsWith("n"));
+      resolve(line ? line.slice(1) : null);
+    });
+  });
+}
+
+function startCwdWatcher(session: TerminalSession, win: BrowserWindow): void {
+  const pid = session.pid;
+  if (!pid) return;
+  let busy = false;
+  session.cwdTimer = setInterval(async () => {
+    if (busy || !sessions.has(session.id)) return;
+    busy = true;
+    const next = await readProcessCwd(pid);
+    busy = false;
+    if (!next || next === session.cwd) return;
+    session.cwd = next;
+    if (!win.isDestroyed()) win.webContents.send("terminal:cwd", { id: session.id, cwd: next });
+  }, 1200);
+  session.cwdTimer.unref?.();
+}
 
 function loadPty(): any | null {
   const candidates = ["@lydell/node-pty", "node-pty"];
@@ -118,8 +163,8 @@ export function createTerminal(opts: {
       opts.win.webContents.send("terminal:data", { id: opts.id, data: d.toString("utf8") });
     });
     child.on("exit", (code) => {
-      opts.win.webContents.send("terminal:exit", { id: opts.id, code: code ?? 0 });
-      sessions.delete(opts.id);
+      if (!opts.win.isDestroyed()) opts.win.webContents.send("terminal:exit", { id: opts.id, code: code ?? 0 });
+      removeSession(opts.id);
     });
   }
 
@@ -129,7 +174,7 @@ export function createTerminal(opts: {
     });
     (proc as PtyLike).onExit(({ exitCode }) => {
       if (!opts.win.isDestroyed()) opts.win.webContents.send("terminal:exit", { id: opts.id, code: exitCode });
-      sessions.delete(opts.id);
+      removeSession(opts.id);
     });
   }
 
@@ -148,6 +193,7 @@ export function createTerminal(opts: {
     startedAt: Date.now(),
   };
   sessions.set(opts.id, session);
+  startCwdWatcher(session, opts.win);
   return { id: opts.id, isPty, pid: (proc as any).pid ?? null };
 }
 
@@ -183,7 +229,7 @@ export function killTerminal(id: string): void {
   } catch {
     /* ignore */
   }
-  sessions.delete(id);
+  removeSession(id);
 }
 
 export function killAllTerminals(): void {

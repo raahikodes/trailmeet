@@ -98,22 +98,22 @@ export function Composer({
   };
 
   const selectCls =
-    "rounded bg-transparent border border-transparent hover:bg-light-surface-container-low px-gutter-xs py-0.5 font-label text-label-sm text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary max-w-[190px]";
+    "rounded-lg bg-transparent border border-transparent hover:bg-light-surface-container px-2 py-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary max-w-[190px]";
   const toolBtn =
-    "inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded text-label-sm font-label text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors disabled:opacity-40";
+    "inline-flex items-center gap-1 px-2 py-1 rounded-lg text-label-md font-label text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change disabled:opacity-40";
 
   return (
-    <footer className="px-gutter-xl py-gutter-md border-t border-light-outline-variant bg-light-surface-container-lowest shrink-0">
-      <div className="max-w-3xl mx-auto">
-        <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs focus-within:border-light-primary transition-colors">
+    <footer className="px-gutter-xl pb-gutter-xl pt-gutter-sm shrink-0 bg-light-surface-container-lowest">
+      <div className="max-w-2xl w-full mx-auto">
+        <div className="glass-bar rounded-2xl border border-light-outline-variant/60 shadow-md p-gutter-md flex flex-col gap-gutter-sm focus-within:border-light-outline-variant transition-colors">
           {disabledReason && (
-            <div className="rounded bg-warning-container/70 text-on-warning-container px-2 py-1 font-body text-[11.5px] leading-snug">{disabledReason}</div>
+            <div className="rounded-lg bg-warning-container/70 text-on-warning-container px-2.5 py-1.5 font-body text-label-sm leading-snug">{disabledReason}</div>
           )}
           {files.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {files.map((f) => (
-                <span key={f} title={f} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-light-surface-container border border-light-outline-variant font-label text-label-sm text-light-on-surface max-w-[220px]">
-                  <Ms name="attach_file" className="text-[15px] text-light-on-surface-variant" />
+                <span key={f} title={f} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container border border-light-outline-variant/40 font-label text-label-sm text-light-on-surface max-w-[220px]">
+                  <Ms name="attach_file" className="text-[14px] text-light-on-surface-variant" />
                   <span className="truncate">{basename(f)}</span>
                   <button type="button" onClick={() => setFiles((prev) => prev.filter((x) => x !== f))} className="text-light-on-surface-variant hover:text-light-on-surface" aria-label="Remove attachment">
                     <Ms name="close" className="text-[13px]" />
@@ -138,37 +138,44 @@ export function Composer({
                 ? "This conversation is read-only"
                 : isRunning
                   ? `${provider?.name ?? "Agent"} is running… press Stop or Esc to cancel`
-                  : `Ask ${provider?.name ?? "agent"} to edit files, explain a diff, or run tests... (@file, /skill)`
+                  : `Ask ${provider?.name ?? "agent"} anything or describe a change… (@file, /skill)`
             }
             aria-label="Prompt input"
             spellCheck={false}
-            className="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:ring-0 resize-none"
+            className="w-full resize-none border-0 bg-transparent px-1 py-1 font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:outline-none focus:ring-0"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
-            <div className="flex flex-wrap items-center gap-gutter-xs">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-1">
+            <div className="flex flex-wrap items-center gap-1">
+              <button type="button" onClick={attach} disabled={!provider?.installed} className="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface transition-colors disabled:opacity-40" title="Attach files (@file)" aria-label="Attach files">
+                <Ms name="add" className="text-[16px]" />
+              </button>
+
               {provider?.capabilities.modelSelection ? (
                 models.length > 0 ? (
-                  <select
-                    aria-label="Model"
-                    title="Model"
-                    value={composerModel}
-                    onChange={(e) => {
-                      if (e.target.value === "__custom") {
-                        const v = window.prompt("Model identifier", composerModel || "") || "";
-                        if (v) setComposer({ model: v });
-                      } else setComposer({ model: e.target.value });
-                    }}
-                    className={selectCls}
-                  >
-                    {!knownModel && <option value={composerModel}>{composerModel || "Provider default"}</option>}
-                    {models.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                    <option value="__custom">Custom model…</option>
-                  </select>
+                  <span className="inline-flex items-center gap-1.5 pl-2 rounded-full bg-light-surface-container-low hover:bg-light-surface-container text-light-on-surface">
+                    <span className="w-1.5 h-1.5 rounded-full bg-light-primary shrink-0" aria-hidden="true" />
+                    <select
+                      aria-label="Model"
+                      title="Model"
+                      value={composerModel}
+                      onChange={(e) => {
+                        if (e.target.value === "__custom") {
+                          const v = window.prompt("Model identifier", composerModel || "") || "";
+                          if (v) setComposer({ model: v });
+                        } else setComposer({ model: e.target.value });
+                      }}
+                      className="relay-select bg-transparent border-0 py-1 pl-1 pr-6 font-headline text-label-md font-semibold text-light-on-surface focus:outline-none max-w-[190px]"
+                    >
+                      {!knownModel && <option value={composerModel}>{composerModel || "Provider default"}</option>}
+                      {models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                      <option value="__custom">Custom model…</option>
+                    </select>
+                  </span>
                 ) : (
                   <input
                     aria-label="Model"
@@ -176,11 +183,11 @@ export function Composer({
                     value={composerModel}
                     onChange={(e) => setComposer({ model: e.target.value })}
                     placeholder="model (provider default)"
-                    className="rounded bg-transparent border border-transparent hover:bg-light-surface-container-low px-gutter-xs py-0.5 font-label text-label-sm text-light-on-surface focus:outline-none focus:bg-light-surface-container-low w-[150px]"
+                    className="rounded-full bg-light-surface-container-low px-2.5 py-1 font-headline text-label-md font-semibold text-light-on-surface focus:outline-none focus:ring-1 focus:ring-light-primary w-[150px]"
                   />
                 )
               ) : (
-                <span className="px-gutter-xs py-0.5 font-label text-label-sm text-light-on-surface-variant">Default model</span>
+                <span className="px-2.5 py-1 rounded-full bg-light-surface-container-low font-label text-label-md text-light-on-surface-variant">Default model</span>
               )}
 
               {provider?.id === "antigravity" ? (
@@ -198,22 +205,22 @@ export function Composer({
               )}
 
               <button type="button" onClick={attach} disabled={!provider?.installed} className={toolBtn} title="Attach files">
-                <Ms name="attach_file" className="text-[15px]" />
-                <span>@file</span>
+                <Ms name="attach_file" className="text-[14px]" />
+                <span className="hidden lg:inline">@file</span>
               </button>
 
               <div className="relative">
                 <button type="button" onClick={() => setSkillOpen((v) => !v)} disabled={!provider?.installed} className={toolBtn} title="Prompt templates">
-                  <Ms name="bolt" className="text-[15px]" />
-                  <span>/skill</span>
+                  <Ms name="bolt" className="text-[14px]" />
+                  <span className="hidden lg:inline">/skill</span>
                 </button>
                 {skillOpen && (
-                  <div className="absolute bottom-7 left-0 z-40 w-72 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay p-1">
+                  <div className="absolute bottom-9 left-0 z-40 w-72 rounded-xl border border-light-outline-variant/60 bg-light-surface-container-lowest shadow-overlay p-1">
                     {SKILL_TEMPLATES.map((s) => (
                       <button
                         key={s.label}
                         type="button"
-                        className="w-full text-left px-2 py-1.5 rounded-md hover:bg-light-surface-container-low"
+                        className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-light-surface-container-low"
                         onClick={() => {
                           setText((prev) => (prev.trim() ? `${prev.trim()}\n\n${s.text}` : s.text));
                           setSkillOpen(false);
@@ -228,25 +235,26 @@ export function Composer({
                 )}
               </div>
 
-              <button type="button" title="Previous prompt" aria-label="Previous prompt" onClick={prevPrompt} className="inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors">
-                <Ms name="turn_left" className="text-[15px]" />
+              <button type="button" title="Previous prompt" aria-label="Previous prompt" onClick={prevPrompt} className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors">
+                <Ms name="turn_left" className="text-[14px]" />
               </button>
-              <button type="button" title="Next prompt" aria-label="Next prompt" onClick={nextPrompt} className="inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors">
-                <Ms name="turn_right" className="text-[15px]" />
+              <button type="button" title="Next prompt" aria-label="Next prompt" onClick={nextPrompt} className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors">
+                <Ms name="turn_right" className="text-[14px]" />
               </button>
             </div>
 
-            <div className="flex items-center gap-gutter-sm">
-              <span className="hidden sm:inline font-label text-label-sm text-light-on-surface-variant tabular-nums">Context {formatTokens(total)} / ~200k</span>
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="hidden sm:inline font-mono text-mono-sm text-light-on-surface-variant tabular-nums" title="Context usage"> {formatTokens(total)} / 200k</span>
               {isRunning ? (
                 <button
                   type="button"
                   onClick={() => useApp.getState().stopActiveRun()}
                   title="Stop (Esc)"
                   aria-label="Stop running agent"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded bg-light-error text-light-on-error hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-light-error text-light-on-error hover:opacity-90 transition-opacity"
                 >
-                  <Ms name="stop" className="text-[15px]" />
+                  <Ms name="stop" className="text-[14px]" />
+                  <span className="font-headline text-label-md font-semibold">Stop</span>
                 </button>
               ) : (
                 <button
@@ -256,9 +264,10 @@ export function Composer({
                   disabled={!canSend}
                   title="Send prompt"
                   aria-label="Send prompt"
-                  className="inline-flex items-center justify-center w-7 h-7 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container disabled:opacity-40 transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 px-3 rounded-lg bg-light-on-surface text-light-on-primary hover:opacity-90 disabled:opacity-40 shadow-sm transition-opacity duration-state-change"
                 >
-                  <Ms name="arrow_upward" className="text-[15px]" />
+                  <span className="font-headline text-label-md font-semibold">Send</span>
+                  <Ms name="arrow_upward" className="text-[13px]" />
                 </button>
               )}
             </div>

@@ -131,6 +131,11 @@ const api = {
       ipcRenderer.on("terminal:exit", listener);
       return () => ipcRenderer.removeListener("terminal:exit", listener);
     },
+    onCwd: (cb: (payload: { id: string; cwd: string }) => void) => {
+      const listener = (_e: unknown, payload: { id: string; cwd: string }) => cb(payload);
+      ipcRenderer.on("terminal:cwd", listener);
+      return () => ipcRenderer.removeListener("terminal:cwd", listener);
+    },
   },
   dialog: {
     pickDirectory: () => ipcRenderer.invoke("dialog:pickDirectory"),
