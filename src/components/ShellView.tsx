@@ -44,7 +44,7 @@ function TerminalInstance({ tab, visible }: { tab: TerminalTab; visible: boolean
         allowTransparency: true,
         cursorBlink: true,
         cursorStyle: "bar",
-        fontFamily: '"Geist Mono Variable", "Geist Mono", ui-monospace, Menlo, monospace',
+        fontFamily: '"JetBrains Mono", "Geist Mono Variable", ui-monospace, Menlo, monospace',
         fontSize: 12,
         lineHeight: 1.5,
         letterSpacing: 0.1,
@@ -361,11 +361,11 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
   };
 
   return (
-    <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-background">
+    <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest">
       {/* Shell tab-based header */}
-      <div className="px-gutter-md pt-gutter-xs border-b border-light-outline-variant bg-light-surface-container-lowest flex items-end justify-between gap-gutter-md shrink-0">
+      <div className="h-12 px-gutter-md border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag">
         <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto">
-          <div id="shell-tabs-bar" role="tablist" aria-label="Open terminal tabs" className="flex items-end gap-0.5">
+          <div id="shell-tabs-bar" role="tablist" aria-label="Open terminal tabs" className="flex items-center gap-1">
             {tabs.map((t) => {
               const isSelected = t.id === activeTab?.id;
               const live = t.started && !t.exited;
@@ -373,7 +373,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
                 return (
                   <div
                     key={t.id}
-                    className="inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-t border-t-2 border-t-light-primary bg-light-background border-x border-x-light-outline-variant shrink-0"
+                    className="inline-flex items-center gap-gutter-xs px-2.5 py-1 rounded-lg bg-light-surface-container border border-light-outline-variant/40 shrink-0"
                   >
                     <span className={`w-1.5 h-1.5 rounded-full ${live ? "bg-success" : "bg-light-outline"}`} aria-hidden="true" />
                     <input
@@ -413,10 +413,10 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
                     e.stopPropagation();
                     beginTabRename(t);
                   }}
-                  className={`group inline-flex items-center gap-gutter-xs px-gutter-md py-1.5 rounded-t border-t-2 transition-colors duration-state-change ease-state-change font-mono text-mono-sm shrink-0 ${
+                  className={`group inline-flex items-center gap-gutter-xs px-2.5 py-1 rounded-lg transition-colors duration-state-change ease-state-change font-body text-body-sm shrink-0 ${
                     isSelected
-                      ? "bg-light-background border-t-light-primary border-x border-x-light-outline-variant text-light-on-surface"
-                      : "border-t-transparent text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
+                      ? "bg-light-surface-container text-light-on-surface"
+                      : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
                   }`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${live ? "bg-success" : "bg-light-outline"}`} aria-hidden="true" />
@@ -443,13 +443,13 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
             title="New terminal tab"
             aria-label="New terminal tab"
             onClick={() => launchTerminal({ kind: "shell" })}
-            className="inline-flex items-center justify-center w-7 h-7 mb-0.5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors shrink-0"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low transition-colors shrink-0"
           >
             <Ms name="add" className="text-[15px]" />
           </button>
         </div>
 
-        <div className="flex items-center gap-gutter-xs pb-1.5 shrink-0">
+        <div className="flex items-center gap-gutter-xs shrink-0">
           <button
             type="button"
             title="Clear terminal"
@@ -477,7 +477,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
       </div>
 
       {/* Terminal viewport */}
-      <div className="flex-1 p-gutter-lg flex flex-col gap-gutter-md min-h-0">
+      <div className="flex-1 px-gutter-xl py-gutter-md flex flex-col gap-gutter-md min-h-0">
         {/* Quick CLI launcher strip */}
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm shrink-0">
           <div className="flex flex-wrap items-center gap-gutter-xs">
@@ -496,10 +496,10 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
                     : undefined
                 }
                 title={q.id ? `${q.cmd} — click to run · right-click to remove` : q.cmd}
-                className={`px-gutter-sm py-0.5 rounded border font-mono text-mono-sm transition-colors hover:border-light-primary ${
+                className={`px-2.5 py-0.5 rounded-full border font-label text-label-sm transition-colors duration-state-change ${
                   q.id
-                    ? "bg-light-primary/5 border-light-primary/35 text-light-on-surface"
-                    : "bg-light-surface-container-lowest border-light-outline-variant text-light-on-surface"
+                    ? "bg-light-primary/10 border-light-primary/40 text-light-on-surface"
+                    : "bg-light-surface-container-low border-light-outline-variant/40 hover:bg-light-surface-container text-light-on-surface"
                 }`}
               >
                 {q.label}
@@ -513,7 +513,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
                 setAddQuickOpen(true);
               }}
               title="Add a custom quick run"
-              className="inline-flex items-center gap-0.5 px-gutter-sm py-0.5 rounded border border-dashed border-light-outline-variant hover:border-light-primary font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface transition-colors"
+              className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full border border-dashed border-light-outline-variant hover:border-light-outline-variant hover:bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant hover:text-light-on-surface transition-colors"
             >
               <Ms name="add" className="text-[13px]" />
               Add
@@ -549,12 +549,12 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
                 <div
                   key={t.id}
                   style={{ display: show ? "flex" : "none" }}
-                  className="min-h-0 min-w-0 h-full rounded-lg bg-light-inverse-surface text-light-inverse-on-surface border border-light-outline-variant p-gutter-lg flex-col overflow-hidden"
+                  className="min-h-0 min-w-0 h-full rounded-2xl bg-terminal text-terminal-foreground border border-light-outline-variant/40 p-gutter-md flex-col overflow-hidden"
                 >
                   <TerminalInstance tab={t} visible={show} />
                   {t.id === activeTab?.id && (
-                    <div className="pt-gutter-sm mt-gutter-sm border-t border-white/10 flex items-center gap-gutter-sm font-mono text-mono-sm shrink-0">
-                      <span className="text-light-inverse-primary shrink-0">$</span>
+                    <div className="pt-gutter-sm mt-gutter-sm border-t border-terminal-foreground/10 flex items-center gap-gutter-sm font-mono text-mono-sm shrink-0">
+                      <span className="text-light-primary shrink-0">$</span>
                       <input
                         id="shell-cmd-input"
                         type="text"
@@ -568,7 +568,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
                         }}
                         placeholder="Type a command (e.g. git diff --stat) and press Enter..."
                         aria-label="Shell command input"
-                        className="flex-1 bg-transparent border-0 p-0 font-mono text-mono-sm text-light-inverse-on-surface placeholder:text-light-outline focus:outline-none focus:ring-0"
+                        className="flex-1 bg-transparent border-0 p-0 font-mono text-mono-sm text-terminal-foreground placeholder:text-terminal-foreground/40 focus:outline-none focus:ring-0"
                       />
                       <button
                         type="button"
@@ -598,7 +598,7 @@ export function ShellView({ active: viewActive }: { active: boolean }) {
             role="dialog"
             aria-modal="true"
             aria-label="Add quick run"
-            className="w-full max-w-md rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay p-4 flex flex-col gap-3"
+            className="w-full max-w-md rounded-xl border border-light-outline-variant/60 bg-light-surface-container-lowest shadow-overlay p-4 flex flex-col gap-3"
           >
             <div className="flex items-center gap-1.5">
               <Ms name="bolt" className="text-[16px] text-brand shrink-0" />

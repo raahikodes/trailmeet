@@ -77,7 +77,7 @@ export function ProvidersView() {
   const installedCount = providers.filter((p) => p.installed).length;
   return (
     <div className="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col min-w-0">
-      <div className="px-gutter-xl py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 -mx-gutter-xl -mt-gutter-lg mb-gutter-lg">
+      <div className="px-gutter-xl py-gutter-sm border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 -mx-gutter-xl -mt-gutter-lg mb-gutter-lg titlebar-drag">
         <div className="flex items-center gap-gutter-sm min-w-0">
           <h1 className="font-title text-title-md text-light-on-surface whitespace-nowrap">Agent Providers</h1>
           <span className="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant shrink-0">

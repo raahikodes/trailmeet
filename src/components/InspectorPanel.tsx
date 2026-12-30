@@ -10,11 +10,11 @@ import type { GitState } from "@/shared/types";
 
 function Card({ icon, title, right, children }: { icon: string; title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="shrink-0 rounded-md bg-light-surface-container-lowest border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+    <section className="shrink-0 rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 p-gutter-md flex flex-col gap-gutter-sm">
       <div className="flex items-center justify-between gap-gutter-xs">
         <div className="flex items-center gap-gutter-xs text-light-on-surface-variant min-w-0">
           <Ms name={icon} className="text-[15px] shrink-0" />
-          <span className="font-label text-label-sm uppercase tracking-wide whitespace-nowrap">{title}</span>
+          <span className="font-label text-label-sm text-light-on-surface-variant whitespace-nowrap">{title}</span>
         </div>
         {right && <span className="shrink-0 inline-flex">{right}</span>}
       </div>
@@ -123,50 +123,79 @@ export function InspectorPanel() {
   const workspaceBranch = projectIsRepo ? (git?.isRepo ? git.branch : project?.vcs?.branch) || "—" : "—";
   const workspaceChanges = git?.isRepo ? changesCount : project?.vcs?.changes?.length ?? 0;
   const workspaceDirty = git?.isRepo ? git.dirty || git.conflicts.length > 0 : workspaceChanges > 0;
+  const historyPath = provider?.historyLocation
+    ? shortPath(provider.historyLocation).replace(/^~?\//, "~/")
+    : provider
+      ? shortPath(provider.configPath ?? "")
+      : "";
+  const installedClis = useApp((s) => s.providers.filter((p) => p.installed).length);
 
   const tabCls = (active: boolean) =>
-    `relative inline-flex items-center justify-center gap-1.5 px-2 h-full rounded-t font-label text-[12px] transition-colors ${
-      active ? "text-light-on-surface bg-light-surface-container-low" : "text-light-on-surface-variant hover:text-light-on-surface"
+    `inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-md font-headline text-label-md font-medium transition-colors duration-state-change ease-state-change ${
+      active ? "text-light-on-surface bg-light-surface-container" : "text-light-on-surface-variant hover:text-light-on-surface"
     }`;
 
   return (
-    <aside className="w-[304px] shrink-0 border-l border-light-outline-variant bg-light-surface-container-low flex flex-col min-h-0">
-      {/* Inspector tab bar */}
-      <div role="tablist" aria-label="Inspector sections" className="shrink-0 h-9 px-1.5 flex items-stretch gap-0.5 border-b border-light-outline-variant bg-light-surface-container-lowest">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={rightTab === "context"}
-          aria-label="Context"
-          title="Project context, usage and logs"
-          onClick={() => setRightTab("context")}
-          className={tabCls(rightTab === "context")}
-        >
-          <Ms name="layers" className="text-[14px]" />
-          <span>Context</span>
-          {rightTab === "context" && <span className="absolute left-2 right-2 bottom-0 h-[2px] rounded-t bg-brand" aria-hidden="true" />}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="inspector-tab-source-control"
-          aria-selected={rightTab === "source"}
-          aria-label="Source Control"
-          title="Git source control"
-          onClick={() => setRightTab("source")}
-          className={tabCls(rightTab === "source")}
-        >
-          <Ms name="fork_right" className="text-[14px]" />
-          <span>Source Control</span>
-          {changesCount > 0 && (
-            <span className="font-mono text-[10px] leading-4 px-1.5 rounded-full bg-warning-container text-on-warning-container tabular-nums">{changesCount}</span>
-          )}
-          {rightTab === "source" && <span className="absolute left-2 right-2 bottom-0 h-[2px] rounded-t bg-brand" aria-hidden="true" />}
-        </button>
-      </div>
+    <aside aria-label="Session inspector" className="w-[328px] shrink-0 border-l border-light-outline-variant/40 bg-light-surface-container-lowest flex flex-col justify-between min-h-0">
+      <div className="flex flex-col min-h-0 flex-1">
+        {/* Clean top tabs */}
+        <div className="h-12 px-gutter-md border-b border-light-outline-variant/40 flex items-center justify-between gap-2 shrink-0 titlebar-drag">
+          <div role="tablist" aria-label="Inspector sections" className="flex items-center gap-1 titlebar-no-drag">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightTab === "context"}
+              aria-label="Context"
+              title="Project context and usage"
+              onClick={() => setRightTab("context")}
+              className={tabCls(rightTab === "context")}
+            >
+              Context
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="inspector-tab-source-control"
+              aria-selected={rightTab === "source"}
+              aria-label="Source Control"
+              title="Git source control"
+              onClick={() => setRightTab("source")}
+              className={tabCls(rightTab === "source")}
+            >
+              Source Control
+              {changesCount > 0 && (
+                <span className="font-mono text-[10px] leading-4 px-1.5 rounded-full bg-warning-container text-on-warning-container tabular-nums">{changesCount}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={rightTab === "logs"}
+              aria-label="Logs"
+              title="Execution logs"
+              onClick={() => setRightTab("logs")}
+              className={tabCls(rightTab === "logs")}
+            >
+              Logs
+            </button>
+          </div>
+          <button
+            type="button"
+            aria-label="Copy workspace path"
+            title={directory ? `Copy workspace path: ${directory}` : "No workspace path"}
+            onClick={() => {
+              if (!directory || !hasBridge()) return;
+              void bridge().clipboard.write(directory);
+              pushToast("Workspace path copied", "success");
+            }}
+            className="titlebar-no-drag w-7 h-7 rounded-md hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change shrink-0"
+          >
+            <Ms name="content_copy" className="text-[15px]" />
+          </button>
+        </div>
 
       {/* CONTEXT PANEL — stays mounted so local state survives tab switches */}
-      <div className={rightTab === "context" ? "flex-1 flex flex-col gap-gutter-md overflow-y-auto min-h-0 p-gutter-md" : "hidden"}>
+      <div id="panel-context" role="tabpanel" aria-labelledby="inspector-tab-context" className={rightTab === "context" ? "flex-1 flex flex-col gap-gutter-lg overflow-y-auto min-h-0 p-gutter-lg" : "hidden"}>
         {/* Card 1: Project & Workspace */}
         <Card
           icon="folder_open"
@@ -187,9 +216,17 @@ export function InspectorPanel() {
         >
           {project ? (
             <>
-              <div className="flex flex-col gap-0.5">
-                <span className="font-title text-title-md text-light-on-surface truncate">{project.name}</span>
-                <span className="font-mono text-mono-sm text-light-on-surface-variant break-all">{shortPath(project.directory)}</span>
+              <div className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-light-on-surface-variant">Workspace path</span>
+                <span className="font-mono text-mono-sm text-light-on-surface bg-light-surface-container-low px-2.5 py-2 rounded-lg border border-light-outline-variant/30 break-all">{shortPath(project.directory)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-gutter-sm border-t border-light-outline-variant/30">
+                <span className="font-body text-body-sm text-light-on-surface-variant">Session state</span>
+                <span className="font-label text-label-sm text-light-on-surface">{runningHere.length ? `${provider?.name ?? "Agent"} running` : `${provider?.name ?? "OpenCode"} idle`}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-body text-body-sm text-light-on-surface-variant">CLIs ready</span>
+                <span className="font-mono text-mono-sm text-light-on-surface">{installedClis} active</span>
               </div>
               <div className="pt-gutter-xs border-t border-light-outline-variant flex flex-col gap-1">
                 {projectIsRepo ? (
@@ -341,29 +378,47 @@ export function InspectorPanel() {
               )}
             </Card>
 
-            <Card
-              icon="terminal"
-              title="Execution Logs"
-              right={
-                <button type="button" title="Open Shell logs" aria-label="Open Shell logs" onClick={() => setView("shell")} className="text-light-on-surface-variant hover:text-light-on-surface transition-colors">
-                  <Ms name="open_in_new" className="text-[15px]" />
-                </button>
-              }
-            >
-              <div className="rounded bg-light-surface-container-low border border-light-outline-variant p-gutter-sm max-h-36 overflow-y-auto">
-                {providerLogs.length === 0 ? (
-                  <p className="font-mono text-mono-sm text-light-on-surface-variant text-pretty">No execution logs yet. Run a prompt to stream process output here.</p>
-                ) : (
-                  providerLogs.map((l, i) => (
-                    <div key={i} className="font-mono text-[11px] leading-relaxed text-light-on-surface-variant break-words">
-                      <span className="text-light-outline">{new Date(l.at).toLocaleTimeString([], { hour12: false })}</span> {l.line}
-                    </div>
-                  ))
-                )}
-              </div>
-            </Card>
           </>
         )}
+      </div>
+
+        {/* LOGS PANEL */}
+        <div id="panel-logs" role="tabpanel" aria-label="Execution logs" className={rightTab === "logs" ? "flex-1 flex flex-col gap-gutter-md overflow-y-auto min-h-0 p-gutter-lg" : "hidden"}>
+          <div className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-light-on-surface-variant">Session log</span>
+            <p className="font-body text-body-sm text-light-on-surface-variant">
+              Output from {(provider?.name ?? "the active agent")} streams here while a prompt runs.
+            </p>
+          </div>
+          <div className="rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 p-gutter-md max-h-[420px] overflow-y-auto flex flex-col gap-1">
+            {providerLogs.length === 0 ? (
+              <p className="font-mono text-mono-sm text-light-on-surface-variant text-pretty">No execution logs yet. Run a prompt to stream process output here.</p>
+            ) : (
+              providerLogs.map((l, i) => (
+                <div key={i} className="font-mono text-[11px] leading-relaxed text-light-on-surface-variant break-words">
+                  <span className="text-light-outline">{new Date(l.at).toLocaleTimeString([], { hour12: false })}</span> {l.line}
+                </div>
+              ))
+            )}
+          </div>
+          {isShell && (
+            <div className="flex flex-col gap-2 pt-gutter-sm border-t border-light-outline-variant/30">
+              <span className="font-label text-label-sm text-light-on-surface-variant">Shell environment</span>
+              <div className="flex items-center justify-between">
+                <span className="font-body text-body-sm text-light-on-surface-variant">Shell</span>
+                <span className="font-mono text-mono-sm text-light-on-surface">{shellInfo.shell}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-body text-body-sm text-light-on-surface-variant">Node</span>
+                <span className="font-mono text-mono-sm text-light-on-surface tabular-nums">{shellInfo.node}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-body text-body-sm text-light-on-surface-variant">Sandbox</span>
+                <span className="font-label text-label-sm text-light-secondary">Native CLI</span>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* SOURCE CONTROL PANEL — dedicated tab, kept mounted so drafts/state survive provider switches */}
@@ -377,6 +432,20 @@ export function InspectorPanel() {
           refreshing={refreshing}
           refreshGit={manualRefresh}
         />
+      </div>
+
+      {/* Clean bottom inspector action bar */}
+      <div className="px-gutter-md py-gutter-md border-t border-light-outline-variant/40 flex items-center justify-between gap-2 shrink-0">
+        <span className="font-mono text-mono-sm text-light-on-surface-variant truncate" title={historyPath}>
+          {historyPath || "~/.codex/sessions"}
+        </span>
+        <button
+          type="button"
+          onClick={() => setRightTab("source")}
+          className="px-3 py-1.5 rounded-lg bg-light-surface-container-low hover:bg-light-surface-container border border-light-outline-variant/50 text-light-on-surface font-headline text-label-md font-medium shrink-0 transition-colors duration-state-change"
+        >
+          Open Git
+        </button>
       </div>
     </aside>
   );

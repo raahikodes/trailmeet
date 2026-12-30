@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useApp, useActiveProvider } from "@/lib/store";
+import { useApp, useActiveProvider, type TerminalTab } from "@/lib/store";
 import { Ms, ProviderLogo } from "./ProviderLogo";
-import { basename, relativeTime, relativeTimeCompact, shortPath } from "@/lib/format";
+import { TrailmeetLogo } from "./TrailmeetLogo";
+import { basename, dateGroup, relativeTime, relativeTimeCompact, shortPath } from "@/lib/format";
 import { bridge, hasBridge } from "@/lib/bridge";
 import type { Conversation, ProviderId } from "@/shared/types";
 import { projectGroupFor, type ProjectGroup } from "@/lib/projectGroups";
@@ -40,6 +41,11 @@ export function LeftRail() {
   const shellInfo = useApp((s) => s.shellInfo);
   const setView = useApp((s) => s.setView);
   const setActiveProvider = useApp((s) => s.setActiveProvider);
+  const setPaletteOpen = useApp((s) => s.setPaletteOpen);
+  const theme = useApp((s) => s.theme);
+  const toggleTheme = useApp((s) => s.toggleTheme);
+  const refreshProviders = useApp((s) => s.refreshProviders);
+  const renameTerminalTab = useApp((s) => s.renameTerminalTab);
   const newConversation = useApp((s) => s.newConversation);
   const openConversation = useApp((s) => s.openConversation);
   const toggleTerminal = useApp((s) => s.toggleTerminal);
@@ -66,6 +72,9 @@ export function LeftRail() {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
+  const [renamingTerminalId, setRenamingTerminalId] = useState<string | null>(null);
+  const [terminalTitleDraft, setTerminalTitleDraft] = useState("");
+  const cancelTerminalRenameRef = useRef(false);
   const widthRef = useRef(sidebarWidth);
   widthRef.current = sidebarWidth;
 
@@ -73,6 +82,7 @@ export function LeftRail() {
     setSelectionMode(false);
     setSelectedIds(new Set());
     setMoveDialogOpen(false);
+    setFilter("");
   }, [activeProvider, view]);
 
   // Restore collapsed project groups (local UI preference, not synced to workspace store).
@@ -471,12 +481,40 @@ export function LeftRail() {
 
   const countForProvider = (id: ProviderId) => allChats.filter((c) => c.providerId === id).length;
 
+  const chatDateGroups = useMemo(() => {
+    const map = new Map<string, Conversation[]>();
+    for (const c of chatChats) {
+      const key = dateGroup(c.updatedAt);
+      const bucket = map.get(key) ?? [];
+      bucket.push(c);
+      map.set(key, bucket);
+    }
+    return [...map.entries()];
+  }, [chatChats]);
+
+  const beginTerminalRename = (t: TerminalTab) => {
+    cancelTerminalRenameRef.current = false;
+    setRenamingTerminalId(t.id);
+    setTerminalTitleDraft(t.title);
+  };
+  const commitTerminalRename = () => {
+    const id = renamingTerminalId;
+    setRenamingTerminalId(null);
+    if (!id) return;
+    if (cancelTerminalRenameRef.current) {
+      cancelTerminalRenameRef.current = false;
+      return;
+    }
+    const clean = terminalTitleDraft.replace(/\s+/g, " ").trim();
+    if (clean) renameTerminalTab(id, clean);
+  };
+
+  // Only the four working sections live in the left sidebar switcher; Shell opens from the workspace header / ⌘`.
   const navItems = [
-    { key: "workspace", icon: "chat_bubble", label: "Chat", active: view === "workspace", onClick: () => setView("workspace") },
+    { key: "workspace", icon: "chat_bubble", label: "Chats", active: view === "workspace", onClick: () => setView("workspace") },
     { key: "history", icon: "history", label: "History", active: view === "history", onClick: () => setView("history") },
-    { key: "projects", icon: "folder_open", label: "Projects", active: view === "projects", onClick: () => setView("projects") },
+    { key: "projects", icon: "folder", label: "Projects", active: view === "projects", onClick: () => setView("projects") },
     { key: "providers", icon: "hub", label: "Agents", active: view === "providers", onClick: () => setView("providers") },
-    { key: "shell", icon: "terminal", label: "Shell", active: view === "shell", onClick: () => setView("shell") },
   ];
 
   const renderChatRow = (c: Conversation, opts: { showTime?: boolean; projectChild?: boolean } = {}) => {
@@ -484,6 +522,7 @@ export function LeftRail() {
     const isActive = activeView === "workspace" && activeConversationId === c.id;
     const isRunningHere = running.some((r) => r.conversationId === c.id);
     const isSelected = selectedIds.has(c.id);
+    const showBrandDot = isActive || isRunningHere;
     return (
       <div
         key={c.id}
@@ -500,32 +539,36 @@ export function LeftRail() {
           }
         }}
         onContextMenu={(e) => openChatMenu(e, c)}
-        className={`group/chat w-full flex items-start justify-between gap-gutter-sm px-gutter-sm py-1.5 rounded-md text-left transition-colors duration-state-change ease-state-change border cursor-pointer ${
+        className={`group/chat w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors duration-state-change ease-state-change border cursor-pointer ${
           selectionMode && isSelected
-            ? "bg-light-primary/10 border-light-primary/50"
+            ? "bg-light-primary/10 border-light-primary/40"
             : isActive
-              ? "bg-light-surface-container-lowest border-light-outline-variant"
-              : "hover:bg-light-surface-container border-transparent"
+              ? "bg-light-surface-container-lowest border-light-outline-variant/40 shadow-sm text-light-on-surface"
+              : "hover:bg-light-surface-container border-transparent text-light-on-surface-variant hover:text-light-on-surface"
         }`}
       >
-        <span className="flex items-start gap-1.5 min-w-0 flex-1">
-          {selectionMode && (
+        <span className="flex items-center gap-2 min-w-0 flex-1">
+          {selectionMode ? (
             <Ms
               name={isSelected ? "check_box" : "check_box_outline_blank"}
-              className={`text-[16px] shrink-0 mt-px ${isSelected ? "text-light-primary" : "text-light-on-surface-variant"}`}
+              className={`text-[16px] shrink-0 ${isSelected ? "text-light-primary" : "text-light-on-surface-variant"}`}
+            />
+          ) : (
+            <span
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${showBrandDot ? "bg-light-primary" : "bg-light-outline-variant"}`}
+              aria-hidden="true"
             />
           )}
-          {!selectionMode && isRunningHere && <span className="w-1.5 h-1.5 rounded-full bg-brand animate-pulse shrink-0 mt-[7px]" aria-hidden="true" />}
           <span
-            className={`font-label text-label-sm leading-snug line-clamp-2 ${
-              projectChild && !isActive && !isSelected ? "text-light-on-surface-variant" : "text-light-on-surface"
+            className={`font-body text-body-sm truncate ${
+              isActive || isSelected ? "font-medium text-light-on-surface" : projectChild ? "text-light-on-surface-variant group-hover/chat:text-light-on-surface" : ""
             }`}
           >
             {c.title || "Untitled conversation"}
           </span>
         </span>
         {!selectionMode && (
-          <span className="relative flex items-center justify-end shrink-0 w-10 h-5 mt-px">
+          <span className="relative flex items-center justify-end shrink-0 w-10 h-5">
             {showTime && (
               <span
                 className="font-label text-[10px] leading-none text-light-on-surface-variant tabular-nums whitespace-nowrap transition-opacity duration-150 group-hover/chat:opacity-0"
@@ -542,7 +585,7 @@ export function LeftRail() {
                 e.stopPropagation();
                 beginRename({ kind: "chat", conv: c, current: c.title || "Untitled conversation", value: c.title || "Untitled conversation" });
               }}
-              className="absolute inset-y-0 right-0 inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container opacity-0 group-hover/chat:opacity-100 focus-visible:opacity-100 transition-opacity"
+              className="absolute inset-y-0 right-0 inline-flex items-center justify-center w-5 h-5 rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container opacity-0 group-hover/chat:opacity-100 focus-visible:opacity-100 transition-opacity"
             >
               <Ms name="edit" className="text-[13px]" />
             </button>
@@ -554,11 +597,25 @@ export function LeftRail() {
 
   return (
     <>
-      {/* Slim icon rail — primary nav, vertical model switcher, add button (Slack-style) */}
-      <div className="ma-icon-rail w-[64px] shrink-0 border-r border-light-outline-variant flex flex-col items-center min-h-0 select-none">
-        <div className="flex-1 min-h-0 w-full flex flex-col items-center gap-1 py-2 overflow-y-auto">
-          {/* Models — vertical icon switcher */}
-          <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col items-center gap-1">
+      {/* Zone 0 — translucent provider rail (56px) with authentic provider marks */}
+      <aside
+        aria-label="AI CLI providers"
+        className="glass-rail w-14 shrink-0 border-r border-light-outline-variant/40 flex flex-col items-center justify-between min-h-0 select-none"
+      >
+        <div className="flex flex-col items-center gap-2 w-full min-h-0">
+          {/* Draggable spacer that leaves the native macOS traffic lights clear */}
+          <div className="h-12 w-full shrink-0 titlebar-drag" aria-label="Window controls area" />
+          <button
+            type="button"
+            onClick={() => setView("workspace")}
+            title="Trailmeet workspace"
+            aria-label="Trailmeet workspace"
+            className="titlebar-no-drag w-9 h-9 rounded-lg hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
+          >
+            <TrailmeetLogo className="w-5 h-5" />
+          </button>
+          <span className="w-5 h-px bg-light-outline-variant/40 my-0.5" aria-hidden="true" />
+          <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col items-center gap-2 overflow-y-auto">
             {providers.map((p) => {
               const active = p.id === activeProvider;
               const isRunning = running.some((r) => r.providerId === p.id);
@@ -572,391 +629,396 @@ export function LeftRail() {
                   aria-label={p.name}
                   title={`${p.name} — ${p.installed ? (p.version ? `v${p.version}` : "installed") : "not installed"}${isRunning ? " · running" : ""}${active ? " · active" : ""}`}
                   onClick={() => selectProvider(p.id)}
-                  className={`group relative inline-flex items-center justify-center w-10 h-10 rounded-[11px] border transition-all duration-state-change ease-state-change shrink-0 ${
+                  className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors duration-state-change ease-state-change shrink-0 ${
                     active
-                      ? "bg-light-primary/10 border-light-primary/60 text-light-primary shadow-sm ring-2 ring-light-primary/15 scale-[1.04]"
-                      : "bg-light-surface-container-lowest border-light-outline-variant/60 text-light-on-surface hover:bg-light-surface-container hover:border-light-outline-variant"
+                      ? "bg-light-surface-container-lowest border-light-outline-variant/50 shadow-sm text-light-on-surface"
+                      : "border-transparent text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
                   }`}
                 >
-                  {active && (
-                    <span
-                      className="absolute -left-[8px] top-1/2 -translate-y-1/2 h-6 w-1 rounded-full bg-brand shadow-sm"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <ProviderLogo id={p.id} name={p.name} className={`w-[18px] h-[18px] transition-transform ${active ? "scale-105" : ""} ${active || p.installed ? "" : "opacity-50"}`} />
-                  {isRunning && <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-brand ring-2 ring-light-surface-container-low" aria-hidden="true" />}
+                  <ProviderLogo id={p.id} name={p.name} className={`w-[18px] h-[18px] shrink-0 ${active || p.installed ? "" : "opacity-50"}`} />
+                  {isRunning && <span className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-light-primary ring-2 ring-light-surface-container-lowest" aria-hidden="true" />}
                   {!p.installed && !isRunning && <span className="absolute bottom-1.5 right-1.5 w-1 h-1 rounded-full bg-light-outline" aria-hidden="true" />}
                 </button>
               );
             })}
           </div>
         </div>
-        <div className="shrink-0 py-2 border-t border-light-outline-variant w-full flex justify-center">
+        <div className="shrink-0 py-2 w-full flex justify-center border-t border-light-outline-variant/30">
           <button
             type="button"
             title="Set up a new agent"
             aria-label="Set up a new agent"
             onClick={() => useApp.getState().openAgentSetup()}
-            className="inline-flex items-center justify-center w-10 h-10 rounded-[11px] border border-light-outline-variant/60 bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container hover:border-light-outline-variant transition-colors"
+            className="w-9 h-9 rounded-lg hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
           >
-            <Ms name="add" className="text-[20px]" />
+            <Ms name="add" className="text-[18px]" />
           </button>
         </div>
-      </div>
+      </aside>
 
       {!collapsed && (
         <aside
-          className="relative shrink-0 border-r border-light-outline-variant bg-light-surface-container-low flex flex-col min-h-0"
+          aria-label="Projects and sessions"
+          className="glass-rail relative shrink-0 border-r border-light-outline-variant/40 flex flex-col justify-between min-h-0"
           style={{ width: sidebarWidth }}
         >
-      {/* 5-tab workspace nav strip (icon only, horizontal as before) */}
-      <nav aria-label="Sidebar sections" className="px-gutter-sm py-gutter-xs border-b border-light-outline-variant grid grid-cols-5 gap-gutter-xs bg-light-surface-container-lowest shrink-0">
-        {navItems.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            title={item.label}
-            aria-label={item.label}
-            aria-pressed={item.active}
-            onClick={item.onClick}
-            className={`flex items-center justify-center py-1.5 rounded-lg border transition-colors duration-state-change ease-state-change ${
-              item.active
-                ? "bg-light-surface-container-low border-light-outline-variant text-light-on-surface"
-                : "border-transparent text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low"
-            }`}
-          >
-            <Ms name={item.icon} className="text-[16px]" />
-          </button>
-        ))}
-      </nav>
-
-      {view === "shell" ? (
-        <>
-          {/* Opened terminals header */}
-          <div className="px-gutter-md py-gutter-sm border-b border-light-outline-variant flex items-center justify-between gap-gutter-xs">
-            <div className="flex items-center gap-gutter-xs min-w-0">
-              <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant">Opened Terminals</span>
-              <span className="font-mono text-mono-sm px-1.5 py-0.5 rounded bg-light-surface-container text-light-on-surface tabular-nums">{terminalTabs.length}</span>
-            </div>
-            <button
-              type="button"
-              title="New terminal"
-              aria-label="New terminal"
-              onClick={() => launchTerminal({ kind: "shell" })}
-              className="inline-flex items-center justify-center w-6 h-6 rounded text-light-primary hover:bg-light-surface-container transition-colors"
-            >
-              <Ms name="add" className="text-[15px]" />
-            </button>
-          </div>
-
-          {/* Opened terminals list */}
-          <div id="opened-terminals-list" className="flex-1 overflow-y-auto px-gutter-sm py-gutter-sm flex flex-col gap-0.5">
-            {terminalTabs.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No terminals open yet.</p>}
-            {terminalTabs.map((t) => {
-              const isSelected = t.id === activeTerminalId;
-              const live = t.started && !t.exited;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setActiveTerminal(t.id)}
-                  className={`w-full text-left px-gutter-sm py-1.5 rounded flex items-center justify-between gap-gutter-xs transition-colors duration-state-change ease-state-change ${
-                    isSelected ? "bg-light-surface-container-lowest border border-light-outline-variant" : "hover:bg-light-surface-container border border-transparent"
-                  }`}
-                >
-                  <div className="flex items-center gap-gutter-xs min-w-0">
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${live ? "bg-success" : "bg-light-outline"}`} aria-hidden="true" />
-                    <div className="flex flex-col min-w-0">
-                      <span className="font-mono text-mono-sm text-light-on-surface truncate">{t.title}</span>
-                      <span className="font-mono text-mono-sm text-light-on-surface-variant truncate">{shortPath(t.cwd)}</span>
-                    </div>
-                  </div>
-                  <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">{t.pid ?? "—"}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Shell footer */}
-          <div className="px-gutter-md py-gutter-xs border-t border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-sm">
-            <div className="flex items-center gap-gutter-xs min-w-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true" />
-              <span className="font-label text-label-sm text-light-on-surface-variant">
-                {runningShells} shell{runningShells === 1 ? "" : "s"} active
-              </span>
-            </div>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant truncate">{shellInfo.shell}</span>
-          </div>
-        </>
-      ) : view === "workspace" ? (
-        <>
-          {/* CHAT: chats for the active agent — title + last edited */}
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-sm border-b border-light-outline-variant flex flex-col gap-gutter-xs">
-            <button
-              type="button"
-              onClick={() => {
-                setView("workspace");
-                newConversation();
-              }}
-              className="w-full flex items-center justify-between px-gutter-sm py-1.5 rounded text-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change"
-              title="New session (⌘N)"
-            >
-              <span className="flex items-center gap-gutter-xs">
-                <Ms name="edit_square" className="text-[15px]" />
-                <span className="font-label text-label-lg">New session</span>
-              </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant">⌘N</span>
-            </button>
-            <label className="block relative">
-              <span className="sr-only">Filter chats</span>
-              <Ms name="search" className="text-[14px] text-light-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder={`Filter ${providerName} chats...`}
-                className="w-full pl-8 pr-gutter-sm py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-label-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary"
-              />
-            </label>
-          </div>
-
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between gap-2">
-            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant truncate" title={`Chats for ${providerName}`}>
-              {providerName} Chats
-            </span>
-            <div className="flex items-center gap-1 shrink-0">
-              {selectToggleButton}
-              <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">
-                {filter.trim() ? `${chatChats.length} / ${providerChats.length}` : providerChats.length}
-              </span>
-            </div>
-          </div>
-          {selectionMode && renderSelectionBar()}
-
-          <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
-            {chatChats.map((c) => renderChatRow(c))}
-            {providerChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No {providerName} chats imported yet.</p>}
-            {providerChats.length > 0 && chatChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No chats match this filter.</p>}
-          </div>
-        </>
-      ) : view === "projects" ? (
-        <>
-          {/* PROJECTS: collapsible chats grouped by project */}
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between gap-2">
-            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant truncate" title={`Chats grouped by project for ${provider?.name ?? "the active agent"}`}>
-              Chats by Project
-            </span>
-            <div className="flex items-center gap-1 shrink-0">
-              {selectToggleButton}
+          <div className="flex flex-col min-h-0 flex-1">
+            {/* Sidebar top actions — the 20px left inset keeps clear of the green macOS button beside the 56px rail */}
+            <div className="h-12 pl-[20px] pr-gutter-md flex items-center justify-between gap-gutter-sm shrink-0 titlebar-drag">
               <button
                 type="button"
-                onClick={toggleAllGroups}
-                disabled={chatsByProject.length === 0}
-                aria-label={anyGroupExpanded ? "Collapse all projects" : "Expand all projects"}
-                title={anyGroupExpanded ? "Collapse all projects" : "Expand all projects"}
-                className="inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container disabled:opacity-35"
+                onClick={() => setView("workspace")}
+                aria-label="Switch workspace"
+                title="Trailmeet workspace"
+                className="titlebar-no-drag w-8 h-8 rounded-lg hover:bg-light-surface-container flex items-center justify-center shrink-0"
               >
-                <Ms name={anyGroupExpanded ? "unfold_less" : "unfold_more"} className="text-[14px]" />
+                <TrailmeetLogo className="w-5 h-5" />
               </button>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">
-                {filter.trim() ? `${projectChats.length} / ${providerChats.length}` : providerChats.length}
-              </span>
+              <button
+                type="button"
+                aria-label="New chat session"
+                title="New chat (⌘N)"
+                onClick={() => {
+                  setView("workspace");
+                  newConversation();
+                }}
+                className="titlebar-no-drag w-8 h-8 rounded-lg hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change shrink-0"
+              >
+                <Ms name="edit_square" className="text-[18px]" />
+              </button>
             </div>
-          </div>
-          <div className="px-gutter-sm pb-gutter-xs shrink-0">
-            <label className="block relative">
-              <span className="sr-only">Filter projects and chats</span>
-              <Ms name="search" className="text-[14px] text-light-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder={`Filter ${providerName} projects & chats...`}
-                className="w-full pl-8 pr-gutter-sm py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-label-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary"
-              />
-            </label>
-          </div>
-          {selectionMode && renderSelectionBar()}
-          <div id="session-history-list" className="flex-1 flex flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
-            {chatsByProject.map((group) => {
-              const isCollapsed = !filter.trim() && collapsedGroups.has(group.key);
-              const groupTitle =
-                group.key === "__none__"
-                  ? "No project"
-                  : group.key === "__multica__"
-                    ? "Multica agent workspaces (task chats and issue runs)"
-                    : group.key;
-              return (
-                <div key={group.key} className="flex flex-col pb-1">
+
+            {/* Compact 4-icon mode switcher (Chats / History / Projects / Agents — no terminal tab here) */}
+            <div className="px-gutter-md pb-gutter-md pt-gutter-xs shrink-0">
+              <div role="tablist" aria-label="Sidebar views" className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-light-surface-container/80 border border-light-outline-variant/30">
+                {navItems.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={item.active}
+                    aria-label={item.label}
+                    title={item.label}
+                    onClick={item.onClick}
+                    className={`h-7 rounded-md flex items-center justify-center transition-colors duration-state-change ease-state-change ${
+                      item.active
+                        ? "bg-light-surface-container-lowest text-light-on-surface shadow-sm"
+                        : "text-light-on-surface-variant hover:text-light-on-surface"
+                    }`}
+                  >
+                    <Ms name={item.icon} className="text-[16px]" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {view === "shell" ? (
+              <>
+                <div className="px-gutter-md pb-gutter-xs flex items-center justify-between gap-2 shrink-0">
+                  <span className="px-2 font-label text-label-sm text-light-on-surface-variant">Opened terminals</span>
                   <button
                     type="button"
-                    onClick={() => toggleProjectGroup(group.key)}
-                    onContextMenu={(e) => openProjectMenu(e, group)}
-                    aria-expanded={!isCollapsed}
-                    title={`${groupTitle} — right-click to rename or delete`}
-                    className="w-full flex items-center justify-between gap-2 px-2 pt-2 pb-1 rounded hover:bg-light-surface-container text-left transition-colors"
+                    title="New terminal"
+                    aria-label="New terminal"
+                    onClick={() => launchTerminal({ kind: "shell" })}
+                    className="w-7 h-7 rounded-md hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors"
                   >
-                    <span className="flex items-center gap-1 min-w-0 text-light-on-surface">
-                      <Ms name={isCollapsed ? "chevron_right" : "expand_more"} className="text-[14px] text-light-on-surface-variant shrink-0" />
-                      <Ms name={group.key === "__multica__" ? "layers" : "folder"} className="text-[14px] text-light-on-surface-variant shrink-0" />
-                      <span className="font-label text-label-sm truncate">{group.name}</span>
-                    </span>
-                    <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums shrink-0">{group.items.length}</span>
+                    <Ms name="add" className="text-[16px]" />
                   </button>
-                  {!isCollapsed && (
-                    <div className="ml-4 pl-2.5 flex flex-col gap-0.5 border-l border-light-outline-variant">
-                      {group.items.map((c) => renderChatRow(c, { showTime: false, projectChild: true }))}
-                    </div>
+                </div>
+                <div id="opened-terminals-list" className="flex-1 overflow-y-auto px-gutter-md pb-gutter-sm flex flex-col gap-1 min-h-0">
+                  {terminalTabs.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No terminals open yet.</p>}
+                  {terminalTabs.map((t) => {
+                    const isSelected = t.id === activeTerminalId;
+                    const live = t.started && !t.exited;
+                    if (renamingTerminalId === t.id) {
+                      return (
+                        <div key={t.id} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-light-surface-container-lowest border border-light-primary/50 shadow-sm">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${live ? "bg-light-primary" : "bg-light-outline-variant"}`} aria-hidden="true" />
+                          <input
+                            autoFocus
+                            type="text"
+                            value={terminalTitleDraft}
+                            maxLength={60}
+                            aria-label="Terminal name"
+                            onChange={(e) => setTerminalTitleDraft(e.target.value)}
+                            onFocus={(e) => e.currentTarget.select()}
+                            onBlur={commitTerminalRename}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                commitTerminalRename();
+                              } else if (e.key === "Escape") {
+                                e.preventDefault();
+                                cancelTerminalRenameRef.current = true;
+                                setRenamingTerminalId(null);
+                              }
+                            }}
+                            className="flex-1 min-w-0 rounded border border-light-primary bg-light-surface-container-lowest px-1.5 py-0.5 font-body text-body-sm text-light-on-surface focus:outline-none"
+                          />
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        key={t.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setActiveTerminal(t.id)}
+                        onDoubleClick={(e) => {
+                          e.preventDefault();
+                          beginTerminalRename(t);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setActiveTerminal(t.id);
+                          }
+                        }}
+                        title={`${t.title} — ${t.cwd} · double-click to rename`}
+                        className={`group/term w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-2 transition-colors duration-state-change ease-state-change border cursor-pointer ${
+                          isSelected
+                            ? "bg-light-surface-container-lowest border-light-outline-variant/40 shadow-sm text-light-on-surface"
+                            : "border-transparent text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${live ? "bg-light-primary" : "bg-light-outline-variant"}`} aria-hidden="true" />
+                          <div className="flex flex-col min-w-0">
+                            <span className="font-body text-body-sm truncate">{t.title}</span>
+                            <span className="font-mono text-[10.5px] text-light-on-surface-variant truncate">{shortPath(t.cwd)}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          title="Rename terminal"
+                          aria-label="Rename terminal"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            beginTerminalRename(t);
+                          }}
+                          className="inline-flex items-center justify-center w-5 h-5 rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container opacity-0 group-hover/term:opacity-100 focus-visible:opacity-100 transition-opacity shrink-0"
+                        >
+                          <Ms name="edit" className="text-[13px]" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="px-gutter-md py-gutter-xs border-t border-light-outline-variant/30 flex items-center justify-between gap-gutter-sm shrink-0">
+                  <div className="flex items-center gap-gutter-xs min-w-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true" />
+                    <span className="font-label text-label-sm text-light-on-surface-variant">{runningShells} shell{runningShells === 1 ? "" : "s"} active</span>
+                  </div>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant truncate">{shellInfo.shell}</span>
+                </div>
+              </>
+            ) : view === "workspace" ? (
+              <>
+                <div className="px-gutter-md pt-gutter-xs pb-gutter-xs flex items-center justify-between gap-2 shrink-0">
+                  <span className="px-2 font-label text-label-sm text-light-on-surface-variant truncate" title={`Chats for ${providerName}`}>
+                    {providerName} chats
+                  </span>
+                  {selectToggleButton}
+                </div>
+                {selectionMode && renderSelectionBar()}
+                <div id="session-history-list" className="flex-1 flex flex-col gap-gutter-lg overflow-y-auto min-h-0 px-gutter-md pb-gutter-sm">
+                  {chatDateGroups.map(([group, items]) => (
+                    <section key={group} className="flex flex-col gap-1">
+                      <h2 className="px-2 font-label text-label-sm text-light-on-surface-variant">{group}</h2>
+                      {items.map((c) => renderChatRow(c))}
+                    </section>
+                  ))}
+                  {providerChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No {providerName} chats imported yet.</p>}
+                  {providerChats.length > 0 && chatChats.length === 0 && <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">No chats match this filter.</p>}
+                </div>
+              </>
+            ) : view === "projects" ? (
+              <>
+                <div className="px-gutter-md pt-gutter-xs pb-gutter-xs flex items-center justify-between gap-2 shrink-0">
+                  <span className="px-2 font-label text-label-sm text-light-on-surface-variant truncate" title={`Chats grouped by project for ${provider?.name ?? "the active agent"}`}>
+                    Chats by project
+                  </span>
+                  <div className="flex items-center gap-1 shrink-0">
+                    {selectToggleButton}
+                    <button
+                      type="button"
+                      onClick={toggleAllGroups}
+                      disabled={chatsByProject.length === 0}
+                      aria-label={anyGroupExpanded ? "Collapse all projects" : "Expand all projects"}
+                      title={anyGroupExpanded ? "Collapse all projects" : "Expand all projects"}
+                      className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container disabled:opacity-35"
+                    >
+                      <Ms name={anyGroupExpanded ? "unfold_less" : "unfold_more"} className="text-[14px]" />
+                    </button>
+                  </div>
+                </div>
+                <div className="px-gutter-md pb-gutter-xs shrink-0">
+                  <label className="block relative">
+                    <span className="sr-only">Filter projects and chats</span>
+                    <Ms name="search" className="text-[14px] text-light-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                      placeholder={`Filter ${providerName} projects & chats…`}
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-light-surface-container-lowest/70 border border-light-outline-variant/40 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary/30"
+                    />
+                  </label>
+                </div>
+                {selectionMode && renderSelectionBar()}
+                <div id="session-history-list" className="flex-1 flex flex-col gap-2 overflow-y-auto min-h-0 px-gutter-md pb-gutter-sm">
+                  {chatsByProject.map((group) => {
+                    const isCollapsed = !filter.trim() && collapsedGroups.has(group.key);
+                    const groupTitle =
+                      group.key === "__none__"
+                        ? "No project"
+                        : group.key === "__multica__"
+                          ? "Multica agent workspaces (task chats and issue runs)"
+                          : group.key;
+                    return (
+                      <section key={group.key} className="flex flex-col gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleProjectGroup(group.key)}
+                          onContextMenu={(e) => openProjectMenu(e, group)}
+                          aria-expanded={!isCollapsed}
+                          title={`${groupTitle} — right-click to rename or delete`}
+                          className="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-light-surface-container text-left transition-colors"
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0 text-light-on-surface-variant">
+                            <Ms name={isCollapsed ? "chevron_right" : "expand_more"} className="text-[14px] shrink-0" />
+                            <Ms name={group.key === "__multica__" ? "layers" : "folder"} className="text-[14px] shrink-0" />
+                            <span className="font-label text-label-sm truncate">{group.name}</span>
+                          </span>
+                          <span className="font-mono text-[10.5px] text-light-on-surface-variant tabular-nums shrink-0">{group.items.length}</span>
+                        </button>
+                        {!isCollapsed && (
+                          <div className="ml-3 pl-2 flex flex-col gap-1 border-l border-light-outline-variant/40">
+                            {group.items.map((c) => renderChatRow(c, { showTime: false, projectChild: true }))}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                  {chatsByProject.length === 0 && (
+                    <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">
+                      {providerChats.length ? "No chats match this filter." : `No ${provider?.name ?? "agent"} chats imported yet.`}
+                    </p>
                   )}
                 </div>
-              );
-            })}
-            {chatsByProject.length === 0 && (
-              <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">
-                {providerChats.length ? "No chats match this filter." : `No ${provider?.name ?? "agent"} chats imported yet.`}
-              </p>
+              </>
+            ) : view === "history" ? (
+              <>
+                <div className="px-gutter-md pt-gutter-xs pb-gutter-xs flex items-center justify-between shrink-0">
+                  <span className="px-2 font-label text-label-sm text-light-on-surface-variant">History sources</span>
+                  <span className="font-mono text-[10.5px] text-light-on-surface-variant tabular-nums pr-1">{sortedChats.length}</span>
+                </div>
+                <div className="flex-1 overflow-y-auto px-gutter-md pb-gutter-sm flex flex-col gap-1.5 min-h-0">
+                  {providers.map((p) => {
+                    const count = countForProvider(p.id) || p.historyCount || 0;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveProvider(p.id);
+                          setView("providers");
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-light-surface-container-lowest/70 border border-light-outline-variant/40 hover:border-light-outline-variant text-left transition-colors"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <ProviderLogo id={p.id} name={p.name} className="w-4 h-4 shrink-0" />
+                          <span className="flex flex-col min-w-0">
+                            <span className="font-body text-body-sm font-medium text-light-on-surface truncate">{p.name}</span>
+                            <span className="font-label text-label-sm text-light-on-surface-variant">
+                              {p.installed ? `${count} chat${count === 1 ? "" : "s"}` : "Not installed"}
+                            </span>
+                          </span>
+                        </span>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.installed ? "bg-success" : "bg-light-outline-variant"}`} aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="px-gutter-md pt-gutter-xs pb-gutter-xs flex items-center justify-between gap-2 shrink-0">
+                  <span className="px-2 font-label text-label-sm text-light-on-surface-variant truncate">{provider?.name ?? "Provider"} history</span>
+                  <div className="flex items-center gap-1 shrink-0">{selectToggleButton}</div>
+                </div>
+                <div className="px-gutter-md pb-gutter-xs shrink-0">
+                  <label className="block relative">
+                    <span className="sr-only">Filter session history</span>
+                    <Ms name="search" className="text-[14px] text-light-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                      placeholder="Filter sessions…"
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-light-surface-container-lowest/70 border border-light-outline-variant/40 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary/30"
+                    />
+                  </label>
+                </div>
+                {selectionMode && renderSelectionBar()}
+                <div id="session-history-list" className="flex-1 flex flex-col gap-1 overflow-y-auto min-h-0 px-gutter-md pb-gutter-sm">
+                  {loading && sessions.length === 0 && (
+                    <div className="flex items-center gap-2 px-2 py-3 text-light-on-surface-variant font-body text-body-sm">
+                      <Ms name="progress_activity" className="text-[14px] animate-spin" />
+                      Loading history…
+                    </div>
+                  )}
+                  {!loading && filtered.length === 0 && (
+                    <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">
+                      {sessions.length === 0 ? (provider?.capabilities.history ? "No sessions discovered yet." : `${provider?.name ?? "This provider"} does not expose a history interface.`) : "No matching sessions."}
+                    </p>
+                  )}
+                  {filtered.map((s) => renderChatRow(s))}
+                </div>
+              </>
             )}
           </div>
-        </>
-      ) : view === "history" ? (
-        <>
-          {/* HISTORY: sources rail */}
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between">
-            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant">History Sources</span>
-            <span className="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">{sortedChats.length}</span>
-          </div>
-          <div className="flex-1 overflow-y-auto px-gutter-sm pb-gutter-sm flex flex-col gap-0.5">
-            {providers.map((p) => {
-              const count = countForProvider(p.id) || p.historyCount || 0;
-              return (
-                <div
-                  key={p.id}
-                  className="w-full flex items-center justify-between gap-2 px-2 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <ProviderLogo id={p.id} name={p.name} className="w-3.5 h-3.5 text-light-on-surface shrink-0" />
-                    <span className="flex flex-col min-w-0">
-                      <span className="font-label text-label-sm text-light-on-surface truncate">{p.name}</span>
-                      <span className="font-label text-label-sm text-light-on-surface-variant">
-                        {p.installed ? `${count} chat${count === 1 ? "" : "s"}` : "Not installed"}
-                      </span>
-                    </span>
-                  </span>
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${p.installed ? "bg-success" : "bg-light-outline-variant"}`} aria-hidden="true" />
-                </div>
-              );
-            })}
-          </div>
-        </>
-      ) : (
-        <>
-          {/* AGENTS / PROVIDERS: selected provider history */}
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-sm border-b border-light-outline-variant flex flex-col gap-gutter-xs">
+
+          {/* Quiet bottom search / sync / theme footer */}
+          <div className="px-gutter-md py-gutter-md flex flex-col gap-gutter-sm border-t border-light-outline-variant/30 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setView("workspace");
-                newConversation();
-              }}
-              className="w-full flex items-center justify-between px-gutter-sm py-1.5 rounded text-light-primary hover:bg-light-surface-container transition-colors duration-state-change ease-state-change"
-              title="New session (⌘N)"
+              onClick={() => setPaletteOpen(true)}
+              className="w-full px-2.5 py-1.5 rounded-lg hover:bg-light-surface-container flex items-center justify-between text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
             >
-              <span className="flex items-center gap-gutter-xs">
-                <Ms name="edit_square" className="text-[15px]" />
-                <span className="font-label text-label-lg">New session</span>
+              <span className="flex items-center gap-2">
+                <Ms name="search" className="text-[16px]" />
+                <span className="font-body text-body-sm">Search</span>
               </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant">⌘N</span>
+              <span className="font-mono text-mono-sm text-light-on-surface-variant">⌘K</span>
             </button>
-            <label className="block relative">
-              <span className="sr-only">Filter session history</span>
-              <Ms name="search" className="text-[14px] text-light-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter sessions..."
-                className="w-full pl-8 pr-gutter-sm py-1 rounded bg-light-surface-container-lowest border border-light-outline-variant font-body text-label-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-light-primary focus:ring-1 focus:ring-light-primary"
-              />
-            </label>
-          </div>
-
-          <div className="px-gutter-md pt-gutter-sm pb-gutter-xs flex items-center justify-between gap-2">
-            <span className="font-label text-label-sm uppercase tracking-wider text-light-on-surface-variant truncate">{provider?.name ?? "Provider"} History</span>
-            <div className="flex items-center gap-1 shrink-0">
-              {selectToggleButton}
+            <div className="px-2.5 py-1 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void refreshProviders();
+                  void loadHistory(activeProvider, true);
+                }}
+                title={`${historyPath || "history"} — click to sync CLIs and history`}
+                className="flex items-center gap-2 min-w-0 text-left rounded-md hover:text-light-on-surface transition-colors"
+              >
+                <span className="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true" />
+                <span className="font-label text-label-sm text-light-on-surface-variant truncate">
+                  {lastChecked ? `Synced ${relativeTime(lastChecked)}` : "Not synced yet"}
+                </span>
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle theme"
+                title={theme === "dark" ? "Switch to light mode (⌘⇧L)" : "Switch to dark mode (⌘⇧L)"}
+                onClick={() => toggleTheme()}
+                className="w-7 h-7 rounded-md hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change shrink-0"
+              >
+                <Ms name={theme === "dark" ? "light_mode" : "dark_mode"} className="text-[16px]" />
+              </button>
             </div>
           </div>
-          {selectionMode && renderSelectionBar()}
-
-          <div id="session-history-list" className="flex flex-1 flex-col gap-0.5 overflow-y-auto min-h-0 px-gutter-sm pb-gutter-sm">
-            {loading && sessions.length === 0 && (
-              <div className="flex items-center gap-2 px-2 py-3 text-light-on-surface-variant font-body text-body-sm">
-                <Ms name="progress_activity" className="text-[14px] animate-spin" />
-                Loading history…
-              </div>
-            )}
-            {!loading && filtered.length === 0 && (
-              <p className="font-body text-body-sm text-light-on-surface-variant px-2 py-3">
-                {sessions.length === 0 ? (provider?.capabilities.history ? "No sessions discovered yet." : `${provider?.name ?? "This provider"} does not expose a history interface.`) : "No matching sessions."}
-              </p>
-            )}
-            {filtered.map((s) => {
-              const isActive = activeView === "workspace" && view === "providers" && activeConversationId === s.id;
-              const isRunningHere = running.some((r) => r.conversationId === s.id);
-              const isSelected = selectedIds.has(s.id);
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  aria-pressed={selectionMode ? isSelected : undefined}
-                  onClick={() => (selectionMode ? toggleSelect(s.id) : openConversation(s))}
-                  onContextMenu={(e) => openChatMenu(e, s)}
-                  className={`w-full flex flex-col gap-0.5 px-gutter-sm py-1.5 rounded text-left transition-colors duration-state-change ease-state-change border ${
-                    selectionMode && isSelected
-                      ? "bg-light-primary/10 border-light-primary/50"
-                      : isActive
-                        ? "bg-light-surface-container-lowest border-light-outline-variant"
-                        : "hover:bg-light-surface-container border-transparent"
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    {selectionMode && (
-                      <Ms
-                        name={isSelected ? "check_box" : "check_box_outline_blank"}
-                        className={`text-[16px] shrink-0 ${isSelected ? "text-light-primary" : "text-light-on-surface-variant"}`}
-                      />
-                    )}
-                    <span className="font-label text-label-sm text-light-on-surface leading-snug truncate flex-1">{s.title || "Untitled conversation"}</span>
-                    {!selectionMode && isRunningHere && <Ms name="progress_activity" className="text-[14px] text-light-primary animate-spin shrink-0" />}
-                  </span>
-                  <span className="flex items-center justify-between gap-2 font-label text-label-sm text-light-on-surface-variant">
-                    <span className="truncate">{s.source === "local" ? "live session" : s.model || "imported"}</span>
-                    <span className="tabular-nums shrink-0">{relativeTime(s.updatedAt)}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </>
-      )}
-
-      {view !== "shell" && (
-        <div className="px-gutter-md py-gutter-xs border-t border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-sm">
-          <div className="flex items-center gap-gutter-xs min-w-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true" />
-            <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums truncate">{lastChecked ? `Synced ${relativeTime(lastChecked)}` : "Not synced yet"}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => provider && loadHistory(activeProvider, true)}
-            className="font-mono text-mono-sm text-light-on-surface-variant hover:text-light-on-surface truncate max-w-[110px]"
-            title={`${historyPath || "history"} — click to refresh`}
-          >
-            {historyPath || "~/.local/share"}
-          </button>
-        </div>
-      )}
 
       {/* Right-click context menu for project groups and chats */}
       {ctxMenu && (
@@ -1136,7 +1198,7 @@ export function LeftRail() {
         aria-valuenow={Math.round(sidebarWidth)}
         title="Drag to resize sidebar · double-click to reset"
         onMouseDown={startResize}
-        onDoubleClick={() => setSidebarWidth(264, true)}
+        onDoubleClick={() => setSidebarWidth(256, true)}
         className={`absolute -right-[3px] top-0 bottom-0 w-[6px] cursor-col-resize z-40 transition-colors ${
           resizing ? "bg-brand/50" : "hover:bg-brand/35"
         }`}

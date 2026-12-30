@@ -235,7 +235,7 @@ export function HistoryView() {
   const totalCount = Object.values(providerCounts).reduce((x, y) => x + y, 0);
   return (
     <div className="flex-1 overflow-y-auto flex flex-col min-w-0">
-      <div className="px-gutter-xl py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0">
+      <div className="px-gutter-xl py-gutter-sm border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag">
         <div className="flex items-center gap-gutter-sm min-w-0">
           <h1 className="font-title text-title-md text-light-on-surface whitespace-nowrap">Conversation History</h1>
           <span className="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant shrink-0">

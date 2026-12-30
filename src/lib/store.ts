@@ -8,7 +8,7 @@ import { buildContinuationPrompt, shouldForkImported } from "./continuation";
 
 export type View = "workspace" | "shell" | "history" | "projects" | "providers";
 export type Theme = "light" | "dark";
-export type RightTab = "context" | "source";
+export type RightTab = "context" | "source" | "logs";
 export type DiffViewMode = "split" | "inline";
 export interface DiffTarget {
   mode: GitDiffMode;
@@ -20,7 +20,7 @@ export interface DiffTarget {
 
 export const SIDEBAR_MIN_WIDTH = 208;
 export const SIDEBAR_MAX_WIDTH = 420;
-export const SIDEBAR_DEFAULT_WIDTH = 264;
+export const SIDEBAR_DEFAULT_WIDTH = 256;
 function clampSidebarWidth(width: number): number {
   const n = Number.isFinite(width) ? width : SIDEBAR_DEFAULT_WIDTH;
   return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(n)));
@@ -73,6 +73,8 @@ export interface HandoffState {
 export interface TerminalTab {
   id: string;
   title: string;
+  /** True once the user manually renames the tab; auto cwd titles then leave it alone. */
+  titleCustom?: boolean;
   kind: "shell" | "agent";
   providerId?: ProviderId;
   command?: string;
@@ -204,6 +206,7 @@ interface AppState {
   launchTerminal: (opts: { kind: "shell" | "agent"; providerId?: ProviderId; title?: string; command?: string; args?: string[]; cwd?: string }) => void;
   markTerminalStarted: (id: string, meta?: { pid?: number; shell?: string }) => void;
   markTerminalExited: (id: string, code?: number) => void;
+  updateTerminalCwd: (id: string, cwd: string) => void;
   renameTerminalTab: (id: string, title: string) => void;
   setActiveTerminal: (id: string | null) => void;
   closeTerminalTab: (id: string) => void;
@@ -303,7 +306,7 @@ const DEFAULT_PREFS: AppState["prefs"] = {
   activeProjectId: null,
   defaultProvider: "opencode",
   sidebarCollapsed: false,
-  sidebarWidth: 264,
+  sidebarWidth: 256,
   theme: "light",
 };
 
@@ -328,7 +331,7 @@ export const useApp = create<AppState>((set, get) => ({
   messagesLoading: false,
   running: [],
   sidebarCollapsed: false,
-  sidebarWidth: 264,
+  sidebarWidth: 256,
   rightPanelOpen: true,
   terminalOpen: true,
   terminalTabs: [],
@@ -364,6 +367,7 @@ export const useApp = create<AppState>((set, get) => ({
     if (!listenersAttached) {
       listenersAttached = true;
       b.run.onEvent((event) => get().handleRunEvent(event));
+      b.terminal.onCwd(({ id, cwd }) => get().updateTerminalCwd(id, cwd));
     }
     try {
       const [info, prefs, projects, providers, shellInfo] = await Promise.all([
@@ -392,7 +396,7 @@ export const useApp = create<AppState>((set, get) => ({
         providersLoading: false,
         shellInfo: shellInfo ?? get().shellInfo,
         sidebarCollapsed: mergedPrefs.sidebarCollapsed,
-        sidebarWidth: clampSidebarWidth(mergedPrefs.sidebarWidth ?? 264),
+        sidebarWidth: clampSidebarWidth(mergedPrefs.sidebarWidth ?? 256),
         activeProvider: defaultProvider || "opencode",
       });
       get().loadHistory(get().activeProvider);
@@ -919,10 +923,22 @@ export const useApp = create<AppState>((set, get) => ({
   markTerminalExited: (id, code) => {
     set({ terminalTabs: get().terminalTabs.map((t) => (t.id === id ? { ...t, exited: true, exitCode: code ?? 0 } : t)) });
   },
+  updateTerminalCwd: (id, cwd) => {
+    const state = get();
+    const tab = state.terminalTabs.find((t) => t.id === id);
+    if (!tab || !cwd || tab.cwd === cwd) return;
+    const nextTitle =
+      tab.kind === "shell" && !tab.titleCustom
+        ? `${state.shellInfo.shellName || "zsh"} · ${terminalLocationLabel(cwd, state.home)}`
+        : tab.title;
+    set({
+      terminalTabs: state.terminalTabs.map((t) => (t.id === id ? { ...t, cwd, title: nextTitle } : t)),
+    });
+  },
   renameTerminalTab: (id, title) => {
     const clean = (title ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
     if (!clean) return;
-    set({ terminalTabs: get().terminalTabs.map((t) => (t.id === id ? { ...t, title: clean } : t)) });
+    set({ terminalTabs: get().terminalTabs.map((t) => (t.id === id ? { ...t, title: clean, titleCustom: true } : t)) });
   },
   setActiveTerminal: (id) => set({ activeTerminalId: id }),
   closeTerminalTab: (id) => {

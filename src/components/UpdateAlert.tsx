@@ -74,24 +74,33 @@ export function UpdateAlert() {
     <div
       role="status"
       aria-live="polite"
-      className="px-gutter-lg py-1.5 border-b border-light-primary/25 bg-light-surface-container-high flex items-center justify-between gap-gutter-sm shrink-0"
+      className="fixed bottom-gutter-lg right-gutter-lg z-[120] w-[360px] max-w-[calc(100vw-32px)] rounded-xl glass-bar border border-light-outline-variant/60 shadow-overlay p-gutter-md flex flex-col gap-gutter-sm"
     >
-      <div className="flex items-center gap-gutter-xs min-w-0">
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary text-light-on-primary shrink-0">
-          <Ms name="download" className="text-[13px]" />
+      <div className="flex items-start gap-gutter-sm min-w-0">
+        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-primary text-light-on-primary shrink-0">
+          <Ms name="download" className="text-[14px]" />
         </span>
-        <span className="font-label text-label-lg text-light-on-surface truncate">
-          Trailmeet v{update.latestVersion} is available
-        </span>
-        <span className="font-label text-label-sm text-light-on-surface-variant truncate hidden md:inline">
-          You're on v{update.currentVersion}{update.publishedAt ? ` · released ${new Date(update.publishedAt).toLocaleDateString()}` : ""}
-        </span>
+        <div className="flex flex-col min-w-0 flex-1">
+          <span className="font-headline text-title-sm font-semibold text-light-on-surface">Trailmeet v{update.latestVersion} is available</span>
+          <span className="font-label text-label-sm text-light-on-surface-variant">
+            You're on v{update.currentVersion}{update.publishedAt ? ` · released ${new Date(update.publishedAt).toLocaleDateString()}` : ""}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={dismiss}
+          title="Remind me later"
+          aria-label="Dismiss update notification"
+          className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors shrink-0"
+        >
+          <Ms name="close" className="text-[14px]" />
+        </button>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 justify-end">
         <button
           type="button"
           onClick={openNotes}
-          className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-light-outline-variant/50 bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
         >
           <Ms name="open_in_new" className="text-[13px]" />
           What's new
@@ -99,19 +108,10 @@ export function UpdateAlert() {
         <button
           type="button"
           onClick={openDownload}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-sm transition-colors"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-light-primary text-light-on-primary hover:opacity-90 font-label text-label-sm transition-colors"
         >
           <Ms name="download" className="text-[13px]" />
           Download update
-        </button>
-        <button
-          type="button"
-          onClick={dismiss}
-          title="Remind me later"
-          aria-label="Dismiss update notification"
-          className="inline-flex items-center justify-center w-6 h-6 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors"
-        >
-          <Ms name="close" className="text-[14px]" />
         </button>
       </div>
     </div>

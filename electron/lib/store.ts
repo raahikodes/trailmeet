@@ -18,7 +18,7 @@ const DEFAULT_STORE: AppStoreData = {
     activeProjectId: null,
     defaultProvider: "opencode",
     sidebarCollapsed: false,
-    sidebarWidth: 264,
+    sidebarWidth: 256,
     theme: "light",
   },
   localConversations: [],

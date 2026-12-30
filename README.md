@@ -116,14 +116,14 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 
 ### Workspace & navigation
 
-- **Slim model icon rail** (64px) with rounded icon tiles, a clear selected state (brand marker, tinted tile and ring), running/not-installed indicators, tooltips, and a `+` button to set up a new agent.
+- **Slim provider rail** (56px) with authentic OpenCode, Codex (OpenAI), Claude, Antigravity, Gemini, Aider and Cursor marks, raised active tile, running/not-installed indicators, tooltips, and a `+` button to set up a new agent.
 - **Chat organisation:** rename any chat from its hover pencil, right-click menu or History card; use **Select** in Chat, Projects or History to multi-select chats, move them to another project (or No project) and delete them in bulk.
 - **In-app update alerts:** when a newer GitHub release is published, a banner shows the new version with **Download update** and **What's new** actions (dismissed per version).
-- **Horizontal section tabs** in the contextual sidebar: **Chat**, **History**, **Projects**, **Agents** and **Shell**.
+- **Compact 4-icon mode switcher** in the sidebar: **Chats**, **History**, **Projects**, **Agents** (Shell lives in the workspace header and `⌘``; terminal tabs are not part of the left switcher).
 - **Agent-scoped chats and projects:** switching the model icon updates the Chat and Projects lists for that agent. Projects are grouped by each provider's real project (e.g. OpenCode `project.worktree`), with counts, collapse/expand, collapse-all and a filter that expands collapsed groups while searching.
 - **Contextual History sources** across all agents and provider-scoped Agents history.
 - **Global search (`⌘K`):** actions, agents, registered and derived project groups, conversations across every provider, message contents and open terminals.
-- **Resizable, collapsible sidebar** (208–420px, persisted) and **light / dark theme** following the Multica design system (Inter Variable, Geist Mono, Lucide icons, zinc palette, brand blue).
+- **Resizable, collapsible sidebar** (208–420px, persisted) and **light / dark theme** following the Minimal Clean style guide: warm-stone glass in light mode, obsidian/charcoal glass in dark mode, Inter + JetBrains Mono, cobalt accents and authentic provider marks in the left rail.
 
 ### Chat workspace
 
@@ -141,7 +141,7 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 ### Terminal / Shell
 
 - Real PTY sessions (`@lydell/node-pty`) rendered with xterm.js 6 on one uniform terminal surface colour (no separate inner terminal background).
-- Global Shell tabs open a normal login shell at your home directory (`~`) using your real shell configuration and prompt (no injected `ZDOTDIR`) — no project folder is forced and no startup commands are auto-typed. Tab titles pick the last two folder names of the terminal's directory and can be renamed by double-clicking the tab.
+- Global Shell tabs open a normal login shell at your home directory (`~`) using your real shell configuration and prompt (no injected `ZDOTDIR`) — no project folder is forced and no startup commands are auto-typed. Tab titles follow the live working directory as you `cd` (last two folder names) and can be renamed by double-clicking the tab or the hover pencil in the left panel.
 - Multiple terminal tabs, split view, close/restart, a bottom quick command bar, and **Quick run** chips for installed agents, `git status`, project `npm run …` scripts (dev/test/build/…), Python virtualenv activation (`source .venv/bin/activate`), `pip install -r requirements.txt`, `pip install -e .` and `python3 -m venv .venv` when detected. A **+ Add** button lets you save your own quick runs, stored per Mac.
 - Projects can still open a shell pinned to that project folder explicitly via "Open terminal here".
 
@@ -268,7 +268,7 @@ electron/
     files.ts           File tree, project search, safe project file read/write
     store.ts           JSON workspace store (projects, preferences, custom providers, local chats, logs)
 src/
-  app/                 Next.js App Router, Multica tokens, inlined Inter/Geist Mono fonts, SEO metadata
+  app/                 Next.js App Router, Minimal Clean tokens, inlined Inter/JetBrains Mono fonts, SEO metadata
   components/          TitleBar, LeftRail, Workspace, Composer, InspectorPanel, SourceControlPanel,
                        DiffViewer, AgentSetupModal, HistoryView, ProjectsView, ProvidersView, ShellView,
                        CommandPalette, CompareModal, HandoffModal, AddCliModal, TrailmeetLogo, …
@@ -281,7 +281,7 @@ tests/                 Node test suites for Git and installer behavior
 
 ### Design system
 
-Trailmeet follows the Multica style guide: **Inter Variable** for UI text, **Geist Mono Variable** for code/mono labels, **Lucide** line icons at 14–16px, zinc surfaces with brand blue `oklch(56.08% 0.1945 256.41)`, 8–12px radii and a 44px title bar. Every surface, border, status and diff colour resolves through CSS variables so light and dark themes share one token set.
+Trailmeet follows the **Minimal Clean** style guide: **Inter Variable** for UI text, **JetBrains Mono** for code/mono labels, **Lucide** line icons at 14–16px, warm-stone `#F7F7F5` surfaces and translucent `glass-rail` / `glass-bar` panels in light mode, obsidian `#141416` surfaces and charcoal glass in dark mode, cobalt `#2563EB` / `#3B82F6` accents, 8–14px radii and a 4-zone layout (56px provider rail, 256px session sidebar, centred `max-w-2xl` thread with floating composer, 328px inspector). Every surface, border, status and diff colour resolves through CSS variables so both themes share one token set.
 
 ### Security model
 

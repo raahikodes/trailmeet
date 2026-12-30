@@ -29,8 +29,8 @@ function EmptyWorkspace({ provider, onSuggestion }: { provider: any; onSuggestio
     <section id="panel-chat" role="tabpanel" className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col">
       <div className="flex-1 flex flex-col items-center justify-center max-w-xl w-full mx-auto gap-gutter-lg py-gutter-xl">
         <div className="flex flex-col items-center text-center gap-gutter-sm">
-          <div className="w-10 h-10 rounded-md bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface flex items-center justify-center">
-            <ProviderLogo id={provider.id} name={provider.name} className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-full bg-light-surface-container-low border border-light-outline-variant/40 text-light-on-surface flex items-center justify-center">
+            <ProviderLogo id={provider.id} name={provider.name} className="w-[18px] h-[18px]" />
           </div>
           <h2 className="font-headline text-headline-lg text-light-on-surface">
             {provider.installed ? `Start a session with ${provider.name}` : `${provider.name} is not installed yet`}
@@ -50,10 +50,10 @@ function EmptyWorkspace({ provider, onSuggestion }: { provider: any; onSuggestio
                 type="button"
                 title={s.desc}
                 onClick={() => onSuggestion(s.prompt)}
-                className="text-left px-gutter-md py-gutter-md rounded-md bg-light-surface-container-lowest border border-light-outline-variant hover:border-light-primary transition-colors duration-state-change ease-state-change flex items-center gap-gutter-sm"
+                className="text-left px-gutter-md py-gutter-md rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 hover:border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change ease-state-change flex items-center gap-gutter-sm"
               >
-                <Ms name={s.icon} className="text-[16px] text-light-primary shrink-0" />
-                <span className="font-label text-label-lg text-light-on-surface">{s.title}</span>
+                <Ms name={s.icon} className="text-[16px] text-light-on-surface-variant shrink-0" />
+                <span className="font-body text-body-sm font-medium text-light-on-surface">{s.title}</span>
               </button>
             ))}
           </div>
@@ -94,6 +94,12 @@ export function Workspace() {
   const diffTarget = useApp((s) => s.diffTarget);
   const setDiffTarget = useApp((s) => s.setDiffTarget);
   const pushToast = useApp((s) => s.pushToast);
+  const setView = useApp((s) => s.setView);
+  const toggleTerminal = useApp((s) => s.toggleTerminal);
+  const toggleSidebar = useApp((s) => s.toggleSidebar);
+  const toggleRightPanel = useApp((s) => s.toggleRightPanel);
+  const sidebarCollapsed = useApp((s) => s.sidebarCollapsed);
+  const rightPanelOpen = useApp((s) => s.rightPanelOpen);
   const isRunning = useActiveConversationRunning();
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -385,27 +391,31 @@ export function Workspace() {
   ) : null;
 
   const viewTabCls = (active: boolean) =>
-    `inline-flex items-center justify-center w-6 h-6 rounded transition-colors duration-state-change ease-state-change ${
-      active ? "bg-light-surface-container-lowest text-light-on-surface" : "text-light-on-surface-variant hover:text-light-on-surface"
+    `inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors duration-state-change ease-state-change ${
+      active ? "bg-light-surface-container-lowest text-light-on-surface shadow-sm" : "text-light-on-surface-variant hover:text-light-on-surface"
     }`;
+  const headerIconBtn =
+    "titlebar-no-drag inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors duration-state-change ease-state-change text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container";
 
   return (
-    <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-background">
-      {/* Session header + view switcher */}
-      <div className="px-gutter-xl py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0">
+    <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest">
+      {/* Whisper-quiet thread header */}
+      <header className="h-12 px-gutter-xl border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag">
         <div className="flex items-center gap-gutter-sm min-w-0">
-          <h1 className="font-title text-title-md text-light-on-surface truncate max-w-[520px]" title={meta?.title ?? "New session"}>
+          <h1 className="font-headline text-title-md font-semibold text-light-on-surface truncate max-w-[520px]" title={meta?.title ?? "New session"}>
             {meta ? meta.title : `New ${provider.name} session`}
           </h1>
-          <span
-            className="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container shrink-0"
-            title={provider.executable || provider.name}
-          >
-            <span className="font-mono text-mono-sm">
-              {provider.executable?.split("/").pop() || provider.id}
-              {provider.version ? ` · v${provider.version}` : ""}
-            </span>
-          </span>
+          {project && (
+            <button
+              type="button"
+              onClick={() => setView("projects")}
+              title={project.directory}
+              className="titlebar-no-drag hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-light-surface-container-low text-light-on-surface-variant hover:text-light-on-surface font-mono text-mono-sm shrink-0 transition-colors"
+            >
+              <Ms name="account_tree" className="text-[13px]" />
+              <span className="max-w-[140px] truncate">{project.vcs?.branch && project.vcs.isRepo ? project.vcs.branch : project.name}</span>
+            </button>
+          )}
           {meta?.source === "imported" && (
             <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container shrink-0 font-label text-label-sm">
               <Ms name="history" className="text-[12px]" />
@@ -420,36 +430,63 @@ export function Workspace() {
           )}
         </div>
 
-        <div role="tablist" aria-label="Workspace view" className="inline-flex items-center p-0.5 rounded bg-light-surface-container-low gap-0.5 shrink-0">
-          <button type="button" role="tab" aria-selected={workspaceTab === "chat"} aria-label="Chat" title="Chat" onClick={() => setWorkspaceTab("chat")} className={viewTabCls(workspaceTab === "chat")}>
-            <Ms name="chat_bubble" className="text-[15px]" />
+        <div className="flex items-center gap-1 shrink-0 titlebar-no-drag">
+          <div role="tablist" aria-label="Workspace view" className="inline-flex items-center p-0.5 rounded-lg bg-light-surface-container-low border border-light-outline-variant/30 gap-0.5 shrink-0">
+            <button type="button" role="tab" aria-selected={workspaceTab === "chat"} aria-label="Chat" title="Chat" onClick={() => setWorkspaceTab("chat")} className={viewTabCls(workspaceTab === "chat")}>
+              <Ms name="chat_bubble" className="text-[15px]" />
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === "diff"}
+              aria-label="Code Diff"
+              title={`Code Diff${diff?.files?.length ? ` (${diff.files.length} files)` : ""}`}
+              onClick={() => {
+                setWorkspaceTab("diff");
+                setDiffTarget({ mode: "working" });
+                refreshDiff();
+                loadViewDiff();
+              }}
+              className={viewTabCls(workspaceTab === "diff")}
+            >
+              <Ms name="difference" className="text-[15px]" />
+            </button>
+            <button type="button" role="tab" aria-selected={workspaceTab === "edit"} aria-label="Code Editor" title="Code Editor" onClick={() => setWorkspaceTab("edit")} className={viewTabCls(workspaceTab === "edit")}>
+              <Ms name="code" className="text-[15px]" />
+            </button>
+          </div>
+          <button type="button" onClick={() => toggleTerminal(true)} title="Open Shell terminal (⌘`)" aria-label="Open Shell terminal" className={headerIconBtn}>
+            <Ms name="terminal" className="text-[16px]" />
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={workspaceTab === "diff"}
-            aria-label="Code Diff"
-            title={`Code Diff${diff?.files?.length ? ` (${diff.files.length} files)` : ""}`}
-            onClick={() => {
-              setWorkspaceTab("diff");
-              setDiffTarget({ mode: "working" });
-              refreshDiff();
-              loadViewDiff();
-            }}
-            className={viewTabCls(workspaceTab === "diff")}
+            onClick={() => toggleSidebar()}
+            title={`${sidebarCollapsed ? "Expand" : "Collapse"} sidebar (⌘B)`}
+            aria-label="Toggle sidebar"
+            aria-pressed={!sidebarCollapsed}
+            className={`${headerIconBtn} ${!sidebarCollapsed ? "bg-light-surface-container-low text-light-on-surface" : ""}`}
           >
-            <Ms name="difference" className="text-[15px]" />
+            <Ms name="dock_to_left" className="text-[16px]" />
           </button>
-          <button type="button" role="tab" aria-selected={workspaceTab === "edit"} aria-label="Code Editor" title="Code Editor" onClick={() => setWorkspaceTab("edit")} className={viewTabCls(workspaceTab === "edit")}>
-            <Ms name="code" className="text-[15px]" />
+          <button
+            type="button"
+            onClick={() => toggleRightPanel()}
+            title="Toggle inspector"
+            aria-label="Toggle inspector"
+            aria-pressed={rightPanelOpen}
+            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors duration-state-change ease-state-change ${
+              rightPanelOpen ? "bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+            }`}
+          >
+            <Ms name="dock_to_right" className="text-[16px]" />
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Imported / read-only banner */}
       {meta && meta.source === "imported" && workspaceTab === "chat" && (
         <div className="px-gutter-xl pt-2 shrink-0">
-          <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-1.5 rounded-md bg-light-secondary-container/70 border border-light-secondary/15 text-light-on-secondary-container font-body text-[12px] leading-snug">
+          <div className="max-w-2xl mx-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 text-light-on-surface-variant font-body text-label-sm leading-snug">
             <Ms name="history" className="text-[15px] shrink-0" />
             <span className="flex-1">
               Imported from <strong>{provider.name}</strong> history · {importedMessageCount} messages
@@ -484,7 +521,7 @@ export function Workspace() {
                 const el = e.currentTarget;
                 setStick(el.scrollHeight - el.scrollTop - el.clientHeight < 90);
               }}
-              className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl max-w-3xl w-full mx-auto"
+              className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl max-w-2xl w-full mx-auto"
             >
               {messagesLoading && (
                 <div className="flex items-center justify-center gap-2 py-8 text-light-on-surface-variant font-body text-body-sm">

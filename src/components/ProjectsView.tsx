@@ -99,7 +99,7 @@ export function ProjectsView() {
   return (
     <div className="flex-1 overflow-y-auto px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg min-w-0">
       {/* Section Header */}
-      <div className="-mx-gutter-xl -mt-gutter-lg px-gutter-xl py-gutter-sm border-b border-light-outline-variant bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0">
+      <div className="-mx-gutter-xl -mt-gutter-lg px-gutter-xl py-gutter-sm border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag">
         <div className="flex items-center gap-gutter-sm min-w-0">
           <h1 className="font-title text-title-md text-light-on-surface">Projects &amp; Workspaces</h1>
           <span className="inline-flex items-center px-gutter-sm py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant shrink-0">
