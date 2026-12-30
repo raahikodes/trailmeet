@@ -25,7 +25,7 @@ export function Composer({
 }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<string[]>([]);
-  const [skillOpen, setSkillOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const historyRef = useRef<string[]>([]);
   const histIndexRef = useRef<number>(-1);
@@ -67,7 +67,7 @@ export function Composer({
     histIndexRef.current = -1;
     setText("");
     setFiles([]);
-    setSkillOpen(false);
+    setPlusOpen(false);
   };
 
   const prevPrompt = () => {
@@ -99,12 +99,9 @@ export function Composer({
 
   const selectCls =
     "rounded-lg bg-transparent border border-transparent hover:bg-light-surface-container px-2 py-1 font-label text-label-md text-light-on-surface-variant hover:text-light-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary max-w-[190px]";
-  const toolBtn =
-    "inline-flex items-center gap-1 px-2 py-1 rounded-lg text-label-md font-label text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors duration-state-change disabled:opacity-40";
-
   return (
     <footer className="px-gutter-xl pb-gutter-xl pt-gutter-sm shrink-0 bg-light-surface-container-lowest">
-      <div className="max-w-2xl w-full mx-auto">
+      <div className="max-w-3xl w-full mx-auto">
         <div className="glass-bar rounded-2xl border border-light-outline-variant/60 shadow-md p-gutter-md flex flex-col gap-gutter-sm focus-within:border-light-outline-variant transition-colors">
           {disabledReason && (
             <div className="rounded-lg bg-warning-container/70 text-on-warning-container px-2.5 py-1.5 font-body text-label-sm leading-snug">{disabledReason}</div>
@@ -131,6 +128,12 @@ export function Composer({
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 handleSend();
+              } else if (e.key === "ArrowUp" && !text.trim()) {
+                e.preventDefault();
+                prevPrompt();
+              } else if (e.key === "ArrowDown" && histIndexRef.current >= 0) {
+                e.preventDefault();
+                nextPrompt();
               }
             }}
             placeholder={
@@ -138,7 +141,7 @@ export function Composer({
                 ? "This conversation is read-only"
                 : isRunning
                   ? `${provider?.name ?? "Agent"} is running… press Stop or Esc to cancel`
-                  : `Ask ${provider?.name ?? "agent"} anything or describe a change… (@file, /skill)`
+                  : `Ask ${provider?.name ?? "agent"} anything or describe a change…`
             }
             aria-label="Prompt input"
             spellCheck={false}
@@ -147,9 +150,64 @@ export function Composer({
 
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-1">
             <div className="flex flex-wrap items-center gap-1">
-              <button type="button" onClick={attach} disabled={!provider?.installed} className="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-light-surface-container text-light-on-surface-variant hover:text-light-on-surface transition-colors disabled:opacity-40" title="Attach files (@file)" aria-label="Attach files">
-                <Ms name="add" className="text-[16px]" />
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPlusOpen((v) => !v)}
+                  disabled={!provider?.installed}
+                  aria-haspopup="menu"
+                  aria-expanded={plusOpen}
+                  title="Add files or a prompt template"
+                  aria-label="Add files or a prompt template"
+                  className={`inline-flex items-center justify-center w-7 h-7 rounded-lg transition-colors duration-state-change disabled:opacity-40 ${
+                    plusOpen ? "bg-light-surface-container text-light-on-surface" : "text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+                  }`}
+                >
+                  <Ms name="add" className={`text-[16px] transition-transform duration-200 ${plusOpen ? "rotate-45" : ""}`} />
+                </button>
+                {plusOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setPlusOpen(false)} aria-hidden="true" />
+                    <div role="menu" className="absolute bottom-9 left-0 z-40 w-64 rounded-xl border border-light-outline-variant/60 bg-light-surface-container-lowest shadow-overlay p-1.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setPlusOpen(false);
+                          void attach();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left hover:bg-light-surface-container transition-colors"
+                      >
+                        <span className="w-7 h-7 rounded-lg bg-light-surface-container text-light-on-surface flex items-center justify-center shrink-0">
+                          <Ms name="attach_file" className="text-[15px]" />
+                        </span>
+                        <span className="flex flex-col min-w-0">
+                          <span className="font-label text-label-md text-light-on-surface">Add files or images</span>
+                          <span className="font-body text-[11px] text-light-on-surface-variant">Attach from your Mac</span>
+                        </span>
+                      </button>
+                      <div className="my-1 h-px bg-light-outline-variant/40" aria-hidden="true" />
+                      <div className="px-2.5 py-1 font-label text-[10.5px] uppercase tracking-wider text-light-on-surface-variant">Prompt templates</div>
+                      {SKILL_TEMPLATES.map((tpl) => (
+                        <button
+                          key={tpl.label}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setText((prev) => (prev.trim() ? `${prev.trim()}\n\n${tpl.text}` : tpl.text));
+                            setPlusOpen(false);
+                            setTimeout(() => ref.current?.focus(), 20);
+                          }}
+                          className="w-full flex flex-col gap-0.5 px-2.5 py-1.5 rounded-lg text-left hover:bg-light-surface-container transition-colors"
+                        >
+                          <span className="font-label text-label-sm text-light-on-surface">{tpl.label}</span>
+                          <span className="font-body text-[11px] text-light-on-surface-variant truncate">{tpl.hint}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
 
               {provider?.capabilities.modelSelection ? (
                 models.length > 0 ? (
@@ -204,47 +262,10 @@ export function Composer({
                 </select>
               )}
 
-              <button type="button" onClick={attach} disabled={!provider?.installed} className={toolBtn} title="Attach files">
-                <Ms name="attach_file" className="text-[14px]" />
-                <span className="hidden lg:inline">@file</span>
-              </button>
-
-              <div className="relative">
-                <button type="button" onClick={() => setSkillOpen((v) => !v)} disabled={!provider?.installed} className={toolBtn} title="Prompt templates">
-                  <Ms name="bolt" className="text-[14px]" />
-                  <span className="hidden lg:inline">/skill</span>
-                </button>
-                {skillOpen && (
-                  <div className="absolute bottom-9 left-0 z-40 w-72 rounded-xl border border-light-outline-variant/60 bg-light-surface-container-lowest shadow-overlay p-1">
-                    {SKILL_TEMPLATES.map((s) => (
-                      <button
-                        key={s.label}
-                        type="button"
-                        className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-light-surface-container-low"
-                        onClick={() => {
-                          setText((prev) => (prev.trim() ? `${prev.trim()}\n\n${s.text}` : s.text));
-                          setSkillOpen(false);
-                          setTimeout(() => ref.current?.focus(), 20);
-                        }}
-                      >
-                        <div className="font-label text-label-lg text-light-on-surface">{s.label}</div>
-                        <div className="font-body text-body-sm text-light-on-surface-variant">{s.hint}</div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <button type="button" title="Previous prompt" aria-label="Previous prompt" onClick={prevPrompt} className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors">
-                <Ms name="turn_left" className="text-[14px]" />
-              </button>
-              <button type="button" title="Next prompt" aria-label="Next prompt" onClick={nextPrompt} className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:bg-light-surface-container hover:text-light-on-surface transition-colors">
-                <Ms name="turn_right" className="text-[14px]" />
-              </button>
             </div>
 
             <div className="flex items-center gap-2 ml-auto">
-              <span className="hidden sm:inline font-mono text-mono-sm text-light-on-surface-variant tabular-nums" title="Context usage"> {formatTokens(total)} / 200k</span>
+              <span className="hidden sm:inline font-mono text-mono-sm text-light-on-surface-variant tabular-nums" title="Context usage">{formatTokens(total)} / 200k</span>
               {isRunning ? (
                 <button
                   type="button"

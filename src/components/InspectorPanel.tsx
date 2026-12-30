@@ -136,7 +136,7 @@ export function InspectorPanel() {
     }`;
 
   return (
-    <aside aria-label="Session inspector" className="w-[328px] shrink-0 border-l border-light-outline-variant/40 bg-light-surface-container-lowest flex flex-col justify-between min-h-0">
+    <aside aria-label="Session inspector" className="w-[328px] shrink-0 border-l border-light-outline-variant/40 bg-light-surface-container-lowest flex flex-col min-h-0 overflow-hidden">
       <div className="flex flex-col min-h-0 flex-1">
         {/* Clean top tabs */}
         <div className="h-12 px-gutter-md border-b border-light-outline-variant/40 flex items-center justify-between gap-2 shrink-0 titlebar-drag">
@@ -419,19 +419,19 @@ export function InspectorPanel() {
             </div>
           )}
         </div>
-      </div>
 
-      {/* SOURCE CONTROL PANEL — dedicated tab, kept mounted so drafts/state survive provider switches */}
-      <div className={rightTab === "source" ? "flex-1 flex flex-col min-h-0 overflow-hidden" : "hidden"}>
-        <SourceControlPanel
-          directory={directory}
-          project={project}
-          projects={projects}
-          git={git}
-          gitError={gitError}
-          refreshing={refreshing}
-          refreshGit={manualRefresh}
-        />
+        {/* SOURCE CONTROL PANEL — dedicated tab, kept mounted so drafts/state survive provider switches */}
+        <div className={rightTab === "source" ? "flex-1 flex flex-col min-h-0 overflow-hidden" : "hidden"}>
+          <SourceControlPanel
+            directory={directory}
+            project={project}
+            projects={projects}
+            git={git}
+            gitError={gitError}
+            refreshing={refreshing}
+            refreshGit={manualRefresh}
+          />
+        </div>
       </div>
 
       {/* Clean bottom inspector action bar */}
