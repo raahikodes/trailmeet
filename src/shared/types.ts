@@ -190,6 +190,8 @@ export interface LocalConversation {
   createdAt: number;
   updatedAt: number;
   tokens: TokenUsage;
+  /** Working-tree file paths modified during runs in this conversation (used to scope diff/edit cards). */
+  changedFiles?: string[];
 }
 
 export interface CustomProviderConfig {

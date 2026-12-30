@@ -10,7 +10,8 @@ import { bridge, hasBridge } from "@/lib/bridge";
 import { DiffViewer } from "./DiffViewer";
 import { HighlightedLine } from "./HighlightedCode";
 import { highlightCode, languageForPath } from "@/lib/highlight";
-import type { DiffLine, DiffResult, GitCommitDetails, GitDiffMode } from "@/shared/types";
+import { touchedDiffFiles } from "@/lib/chatChanges";
+import type { DiffFile, DiffLine, DiffResult, GitCommitDetails, GitDiffMode } from "@/shared/types";
 
 interface ViewDiffData {
   key: string;
@@ -97,6 +98,8 @@ export function Workspace() {
   const setSelectedEditFile = useApp((s) => s.setSelectedEditFile);
   const diffTarget = useApp((s) => s.diffTarget);
   const setDiffTarget = useApp((s) => s.setDiffTarget);
+  const openGitDiff = useApp((s) => s.openGitDiff);
+  const openCodeFile = useApp((s) => s.openCodeFile);
   const pushToast = useApp((s) => s.pushToast);
   const setView = useApp((s) => s.setView);
   const toggleTerminal = useApp((s) => s.toggleTerminal);
@@ -127,7 +130,8 @@ export function Workspace() {
   const [savedNonce, setSavedNonce] = useState(0);
 
   const project = projects.find((p) => p.id === activeProjectId);
-  const directory = project?.directory || meta?.projectPath || "";
+  // A conversation belongs to its own project directory; only new chats fall back to the active project.
+  const directory = meta?.projectPath || project?.directory || "";
   const providerRunning = running.some((r) => r.providerId === activeProvider);
 
   const lastProviderRef = useRef(activeProvider);
@@ -295,9 +299,6 @@ export function Workspace() {
     return () => clearTimeout(t);
   }, [runningCount, refreshDiff]);
 
-  useEffect(() => {
-    if (!selectedEditFile && diff?.files?.length) setSelectedEditFile(diff.files[0].path);
-  }, [diff, selectedEditFile, setSelectedEditFile]);
 
   const lastDirRef = useRef<string | null>(null);
   useEffect(() => {
@@ -306,15 +307,27 @@ export function Workspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [directory]);
 
-  const editFilePath = selectedEditFile || diff?.files?.[0]?.path || null;
+  // Files this conversation actually changed (tracked per-run for local chats, or inferred from
+  // edit tool calls for imported/existing chats) — never every uncommitted file in the repo.
+  const chatChangedFiles = useMemo<DiffFile[]>(() => {
+    const files = diff?.files ?? [];
+    if (!files.length) return [];
+    const map = new Map<string, DiffFile>();
+    const tracked = new Set(meta?.local?.changedFiles ?? []);
+    for (const file of files) if (tracked.has(file.path)) map.set(file.path, file);
+    for (const file of touchedDiffFiles(messages, files)) map.set(file.path, file);
+    return files.filter((file) => map.has(file.path));
+  }, [diff, meta?.local?.changedFiles, messages]);
+
+  const editFilePath = selectedEditFile || chatChangedFiles[0]?.path || null;
   const editOptions = useMemo(() => {
-    const paths = (diff?.files ?? []).map((f) => f.path);
+    const paths = chatChangedFiles.map((f) => f.path);
     if (editFilePath && !paths.includes(editFilePath)) paths.unshift(editFilePath);
     return paths;
-  }, [diff, editFilePath]);
+  }, [chatChangedFiles, editFilePath]);
 
   const editLanguage = useMemo(() => languageForPath(editFilePath), [editFilePath]);
-  const diffPreviewLanguage = useMemo(() => languageForPath(diff?.files?.[0]?.path), [diff]);
+  const diffPreviewLanguage = useMemo(() => languageForPath(chatChangedFiles[0]?.path), [chatChangedFiles]);
   const highlightedEditHtml = useMemo(() => {
     const html = highlightCode(editContent, editLanguage);
     return editContent.endsWith("\n") ? `${html}\n` : html;
@@ -388,26 +401,30 @@ export function Workspace() {
     );
   }
 
-  const changesCard = diff?.files?.length && !isRunning ? (
+  const primaryChangedFile = chatChangedFiles[0];
+  const chatChangedAdditions = chatChangedFiles.reduce((n, f) => n + f.additions, 0);
+  const chatChangedDeletions = chatChangedFiles.reduce((n, f) => n + f.deletions, 0);
+  const changesCard = primaryChangedFile && !isRunning ? (
     <div className="rounded-lg border border-light-outline-variant bg-light-surface-container-lowest overflow-hidden mt-1">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-light-surface-container-low border-b border-light-outline-variant">
         <div className="flex items-center gap-2 min-w-0">
           <Ms name="difference" className="text-[15px] text-light-primary" />
-          <span className="font-mono text-mono-sm text-light-on-surface truncate">{diff.files[0].path}</span>
-          {diff.files.length > 1 && <span className="font-label text-[11px] text-light-on-surface-variant">+{diff.files.length - 1} more</span>}
-          <span className="px-1.5 rounded bg-diff-add-bg text-diff-add-text font-mono text-[11px] tabular-nums">+{diff.additions}</span>
-          <span className="px-1.5 rounded bg-diff-del-bg text-diff-del-text font-mono text-[11px] tabular-nums">-{diff.deletions}</span>
+          <span className="font-mono text-mono-sm text-light-on-surface truncate">{primaryChangedFile.path}</span>
+          {chatChangedFiles.length > 1 && <span className="font-label text-[11px] text-light-on-surface-variant">+{chatChangedFiles.length - 1} more</span>}
+          <span className="px-1.5 rounded bg-diff-add-bg text-diff-add-text font-mono text-[11px] tabular-nums">+{chatChangedAdditions}</span>
+          <span className="px-1.5 rounded bg-diff-del-bg text-diff-del-text font-mono text-[11px] tabular-nums">-{chatChangedDeletions}</span>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setWorkspaceTab("diff")} className="px-2 py-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-[11px]">
+          <button
+            type="button"
+            onClick={() => openGitDiff({ mode: "working", path: primaryChangedFile.path })}
+            className="px-2 py-0.5 rounded border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low font-label text-[11px]"
+          >
             View full diff
           </button>
           <button
             type="button"
-            onClick={() => {
-              setWorkspaceTab("edit");
-              setSelectedEditFile(diff.files[0].path);
-            }}
+            onClick={() => openCodeFile(primaryChangedFile.path)}
             className="px-2 py-0.5 rounded bg-light-primary text-light-on-primary font-label text-[11px]"
           >
             Edit file
@@ -415,7 +432,7 @@ export function Workspace() {
         </div>
       </div>
       <div className="font-mono text-mono-sm overflow-x-auto max-h-36 overflow-y-auto">
-        {diff.files[0].lines.slice(0, 10).map((l: DiffLine, i: number) => (
+        {primaryChangedFile.lines.slice(0, 10).map((l: DiffLine, i: number) => (
           <div key={i} className={`flex gap-3 px-4 py-0.5 ${l.type === "add" ? "bg-diff-add-bg text-diff-add-text" : l.type === "del" ? "bg-diff-del-bg text-diff-del-text" : l.type === "hunk" ? "bg-light-surface-container text-light-outline" : "text-light-on-surface-variant"}`}>
             <span className="w-6 text-right shrink-0 select-none tabular-nums">{l.type === "add" ? "+" : l.type === "del" ? "-" : (l.newNo ?? l.oldNo ?? "")}</span>
             <span className="whitespace-pre">
