@@ -58,8 +58,9 @@
   --c-light-inverse-surface: 24 24 27;
   --c-light-inverse-on-surface: 244 244 245;
   --c-light-inverse-primary: 147 197 253;
-  --c-terminal: 24 24 27;
-  --c-terminal-foreground: 244 244 245;
+  /* Terminal follows the active appearance: soft paper card in light mode */
+  --c-terminal: 247 247 245;
+  --c-terminal-foreground: 24 24 27;
 }
 
 .dark {
@@ -338,7 +339,7 @@ select.relay-select {
   }
 }
 
-/* xterm fills the inverse-surface terminal card flush (no white frame/padding) */
+/* xterm fills the themed terminal card flush (no frame/padding) */
 .xterm {
   height: 100%;
   width: 100%;
@@ -359,7 +360,7 @@ select.relay-select {
   width: 8px;
 }
 .xterm .xterm-viewport::-webkit-scrollbar-thumb {
-  background: rgba(234, 241, 255, 0.18);
+  background: rgb(var(--c-terminal-foreground) / 0.22);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: content-box;
