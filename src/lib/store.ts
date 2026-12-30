@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { Conversation, GitDiffMode, LocalConversation, Message, Project, ProviderId, ProviderStatus, QuickRun, RunEvent, RunOptions, TokenUsage, ToolCall } from "@/shared/types";
+import type { Conversation, DiffResult, GitDiffMode, LocalConversation, Message, Project, ProviderId, ProviderStatus, QuickRun, RunEvent, RunOptions, TokenUsage, ToolCall } from "@/shared/types";
 import { bridge, hasBridge } from "./bridge";
 import { basename, truncate, uid } from "./format";
 import { buildContinuationPrompt, shouldForkImported } from "./continuation";
@@ -105,6 +105,62 @@ interface RunMeta {
 
 const runMeta = new Map<string, RunMeta>();
 let listenersAttached = false;
+
+interface RunBaseline {
+  directory: string;
+  snapshot: Record<string, string>;
+}
+const runBaselines = new Map<string, RunBaseline>();
+
+/** Stable fingerprint of each working-tree diff file so we can detect which files a run actually touched. */
+function diffSnapshot(diff: DiffResult | null | undefined): Record<string, string> {
+  const snap: Record<string, string> = {};
+  for (const file of diff?.files ?? []) {
+    let hash = 5381;
+    const mix = (text: string) => {
+      for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+    };
+    mix(file.status ?? "");
+    mix(file.oldPath ?? "");
+    if (file.binary) mix("binary");
+    for (const line of file.lines) {
+      mix(line.type);
+      mix(line.text);
+    }
+    snap[file.path] = `${file.additions}:${file.deletions}:${file.lines.length}:${hash}`;
+  }
+  return snap;
+}
+
+/** After a run exits, diff the working tree against the pre-run snapshot and attach touched files to the conversation. */
+async function recordRunChanges(providerId: ProviderId, conversationId: string, baseline: RunBaseline): Promise<void> {
+  if (!hasBridge() || !baseline.directory) return;
+  try {
+    const after = await bridge().git.diff(baseline.directory, { mode: "working" });
+    const afterSnap = diffSnapshot(after);
+    const changed = new Set<string>();
+    for (const p of new Set([...Object.keys(baseline.snapshot), ...Object.keys(afterSnap)])) {
+      if (baseline.snapshot[p] !== afterSnap[p]) changed.add(p);
+    }
+    if (!changed.size) return;
+    const state = useApp.getState();
+    const conv = (state.conversations[providerId] ?? []).find((c) => c.id === conversationId);
+    const local = (conv as any)?.local as LocalConversation | undefined;
+    if (!local) return;
+    const merged = Array.from(new Set([...(local.changedFiles ?? []), ...changed]));
+    if (merged.length === (local.changedFiles?.length ?? 0)) return;
+    const updatedLocal: LocalConversation = { ...local, changedFiles: merged };
+    const updatedConv = { ...localToConversation(updatedLocal), favorite: conv!.favorite, archived: conv!.archived, local: updatedLocal };
+    const list = (state.conversations[providerId] ?? []).map((c) => (c.id === conversationId ? updatedConv : c));
+    bridge().local.save(updatedLocal);
+    useApp.setState({
+      conversations: { ...state.conversations, [providerId]: list },
+      activeConversationMeta: state.activeConversationId === conversationId ? updatedConv : state.activeConversationMeta,
+    });
+  } catch {
+    /* change tracking is best-effort and must never break the run flow */
+  }
+}
 
 interface AppState {
   ready: boolean;
@@ -517,16 +573,27 @@ export const useApp = create<AppState>((set, get) => ({
   openConversation: async (conv) => {
     if (!hasBridge()) return;
     const b = bridge();
+    const state = get();
+    // Conversation-scoped workspace: follow the chat's own project directory instead of whatever
+    // project was previously active, and reset diff/editor selection so stale files never leak across chats.
+    const matchedProject = conv.projectPath ? state.projects.find((p) => p.directory === conv.projectPath) : null;
+    const nextActiveProjectId = matchedProject ? matchedProject.id : conv.projectPath ? null : state.activeProjectId;
     set({
       view: "workspace",
-      rail: get().rail === "shell" ? "workspace" : get().rail,
+      rail: state.rail === "shell" ? "workspace" : state.rail,
       activeProvider: conv.providerId,
+      activeProjectId: nextActiveProjectId,
+      workspaceTab: "chat",
+      workspaceTabHistory: [],
+      selectedEditFile: null,
+      diffTarget: null,
       activeConversationId: conv.id,
       activeConversationMeta: conv,
       messages: [],
       messagesLoading: true,
       contextUsage: null,
     });
+    if (hasBridge() && nextActiveProjectId !== state.activeProjectId) bridge().prefs.set({ activeProjectId: nextActiveProjectId });
     try {
       const messages: Message[] = await b.history.messages({
         providerId: conv.providerId,
@@ -548,6 +615,10 @@ export const useApp = create<AppState>((set, get) => ({
     set({
       view: "workspace",
       rail: get().rail === "shell" ? "workspace" : get().rail,
+      workspaceTab: "chat",
+      workspaceTabHistory: [],
+      selectedEditFile: null,
+      diffTarget: null,
       activeConversationId: null,
       activeConversationMeta: null,
       messages: [],
@@ -805,6 +876,11 @@ export const useApp = create<AppState>((set, get) => ({
     });
     await b.local.save(local);
 
+    // Snapshot the working tree before the agent runs so completion can attribute only the files
+    // this conversation actually touched (existing uncommitted changes are ignored).
+    const beforeDiff = cwd ? await b.git.diff(cwd, { mode: "working" }).catch(() => null) : null;
+    const baseline = cwd ? { directory: cwd, snapshot: diffSnapshot(beforeDiff) } : null;
+
     const options: RunOptions = {
       cwd,
       model: state.composerModel || undefined,
@@ -835,6 +911,7 @@ export const useApp = create<AppState>((set, get) => ({
       assistantMessageId: assistantMessage.id,
       startedAt: Date.now(),
     });
+    if (baseline) runBaselines.set(res.runId, baseline);
     set({
       activeRunId: res.runId,
       running: [
@@ -1202,6 +1279,11 @@ export const useApp = create<AppState>((set, get) => ({
     }
 
     if (event.type === "exit") {
+      const baseline = runBaselines.get(event.runId);
+      runBaselines.delete(event.runId);
+      if (!meta.compareIndex && meta.conversationId && baseline) {
+        void recordRunChanges(meta.providerId, meta.conversationId, baseline);
+      }
       runMeta.delete(event.runId);
       if (!meta.compareIndex && meta.conversationId) {
         const conv = get().conversations[meta.providerId]?.find((c) => c.id === meta.conversationId);
