@@ -17,6 +17,55 @@ const EMPTY_QUICK_CONTEXT: QuickRunContext = {
   pythonFiles: false,
 };
 
+const LIGHT_TERMINAL_THEME = {
+  // Transparent background so the terminal card surface (bg-terminal) shows through.
+  background: "rgba(0, 0, 0, 0)",
+  foreground: "#18181b",
+  cursor: "#2563eb",
+  cursorAccent: "#ffffff",
+  selectionBackground: "rgba(37, 99, 235, 0.22)",
+  black: "#18181b",
+  red: "#ba1a1a",
+  green: "#15803d",
+  yellow: "#a16207",
+  blue: "#2563eb",
+  magenta: "#a21caf",
+  cyan: "#0e7490",
+  white: "#52525b",
+  brightBlack: "#71717a",
+  brightRed: "#dc2626",
+  brightGreen: "#16a34a",
+  brightYellow: "#ca8a04",
+  brightBlue: "#1d4ed8",
+  brightMagenta: "#c026d3",
+  brightCyan: "#0891b2",
+  brightWhite: "#18181b",
+};
+
+const DARK_TERMINAL_THEME = {
+  background: "rgba(0, 0, 0, 0)",
+  foreground: "#f4f4f5",
+  cursor: "#60a5fa",
+  cursorAccent: "#27272a",
+  selectionBackground: "rgba(59, 130, 246, 0.30)",
+  black: "#18181b",
+  red: "#f87171",
+  green: "#4ade80",
+  yellow: "#facc15",
+  blue: "#60a5fa",
+  magenta: "#c084fc",
+  cyan: "#22d3ee",
+  white: "#e4e4e7",
+  brightBlack: "#71717a",
+  brightRed: "#fca5a5",
+  brightGreen: "#86efac",
+  brightYellow: "#fde047",
+  brightBlue: "#93c5fd",
+  brightMagenta: "#d8b4fe",
+  brightCyan: "#67e8f9",
+  brightWhite: "#fafafa",
+};
+
 function TerminalInstance({ tab, visible }: { tab: TerminalTab; visible: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
@@ -24,6 +73,21 @@ function TerminalInstance({ tab, visible }: { tab: TerminalTab; visible: boolean
   const fitRef = useRef<any>(null);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  const theme = useApp((s) => s.theme);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+
+  // Live-switch the xterm palette when the app toggles between light and dark mode.
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.theme = theme === "dark" ? DARK_TERMINAL_THEME : LIGHT_TERMINAL_THEME;
+    try {
+      term.refresh(0, term.rows - 1);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
 
   useEffect(() => {
     if (!containerRef.current || !hasBridge() || startedRef.current) return;
@@ -49,30 +113,7 @@ function TerminalInstance({ tab, visible }: { tab: TerminalTab; visible: boolean
         lineHeight: 1.5,
         letterSpacing: 0.1,
         scrollback: 6000,
-        theme: {
-          // Transparent xterm so the whole terminal card renders in one uniform surface colour.
-          background: "rgba(0, 0, 0, 0)",
-          foreground: "#f4f4f5",
-          cursor: "#60a5fa",
-          cursorAccent: "#27272a",
-          selectionBackground: "rgba(59, 130, 246, 0.30)",
-          black: "#18181b",
-          red: "#f87171",
-          green: "#4ade80",
-          yellow: "#facc15",
-          blue: "#60a5fa",
-          magenta: "#c084fc",
-          cyan: "#22d3ee",
-          white: "#e4e4e7",
-          brightBlack: "#71717a",
-          brightRed: "#fca5a5",
-          brightGreen: "#86efac",
-          brightYellow: "#fde047",
-          brightBlue: "#93c5fd",
-          brightMagenta: "#d8b4fe",
-          brightCyan: "#67e8f9",
-          brightWhite: "#fafafa",
-        },
+        theme: themeRef.current === "dark" ? DARK_TERMINAL_THEME : LIGHT_TERMINAL_THEME,
         allowProposedApi: true,
       });
       fit = new FitAddon();
