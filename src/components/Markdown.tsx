@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Ms } from "./ProviderLogo";
 import { bridge, hasBridge } from "@/lib/bridge";
+import { highlightCode, resolveLanguage } from "@/lib/highlight";
 
 function inline(text: string, keyPrefix = "i"): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
@@ -58,6 +59,7 @@ function inline(text: string, keyPrefix = "i"): React.ReactNode[] {
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false);
+  const html = useMemo(() => highlightCode(code, resolveLanguage(lang)), [code, lang]);
   return (
     <div className="code-card">
       <div className="code-card-head">
@@ -76,7 +78,7 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
         </button>
       </div>
       <pre>
-        <code>{code}</code>
+        <code className="hljs" dangerouslySetInnerHTML={{ __html: html }} />
       </pre>
     </div>
   );

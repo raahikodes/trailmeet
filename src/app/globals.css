@@ -61,6 +61,19 @@
   /* Terminal follows the active appearance: soft paper card in light mode */
   --c-terminal: 247 247 245;
   --c-terminal-foreground: 24 24 27;
+  /* Syntax highlighting — VS Code Light+ / Zed Light inspired */
+  --c-code-text: 24 24 27;
+  --c-code-keyword: 0 51 179;
+  --c-code-string: 163 21 21;
+  --c-code-comment: 0 128 0;
+  --c-code-number: 9 134 88;
+  --c-code-title: 121 94 38;
+  --c-code-type: 38 127 153;
+  --c-code-variable: 0 16 128;
+  --c-code-property: 4 81 165;
+  --c-code-tag: 128 0 0;
+  --c-code-meta: 111 66 193;
+  --c-code-punctuation: 82 82 91;
 }
 
 .dark {
@@ -120,6 +133,19 @@
   --c-light-inverse-primary: 37 99 235;
   --c-terminal: 20 20 22;
   --c-terminal-foreground: 244 244 245;
+  /* Syntax highlighting — VS Code Dark+ / Zed Dark inspired */
+  --c-code-text: 212 212 212;
+  --c-code-keyword: 86 156 214;
+  --c-code-string: 206 145 120;
+  --c-code-comment: 106 153 85;
+  --c-code-number: 181 206 168;
+  --c-code-title: 220 220 170;
+  --c-code-type: 78 201 176;
+  --c-code-variable: 156 220 254;
+  --c-code-property: 156 220 254;
+  --c-code-tag: 86 156 214;
+  --c-code-meta: 197 134 192;
+  --c-code-punctuation: 212 212 212;
 }
 
 html,
@@ -318,8 +344,101 @@ select.relay-select {
   font-family: "JetBrains Mono", "Geist Mono Variable", ui-monospace, monospace;
   font-size: 12px;
   line-height: 1.6;
-  color: rgb(var(--c-light-on-surface));
+  color: rgb(var(--c-code-text));
   background: rgb(var(--c-light-surface-container-lowest));
+}
+.code-card pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: rgb(var(--c-code-text));
+}
+
+/* Syntax highlighting tokens (highlight.js) — VS Code / Zed-style colouring */
+.hljs {
+  color: rgb(var(--c-code-text));
+  background: transparent;
+}
+.hljs-comment,
+.hljs-quote {
+  color: rgb(var(--c-code-comment));
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-template-tag {
+  color: rgb(var(--c-code-keyword));
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-char,
+.hljs-template-string,
+.hljs-meta .hljs-string {
+  color: rgb(var(--c-code-string));
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-link {
+  color: rgb(var(--c-code-number));
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: rgb(var(--c-code-title));
+}
+.hljs-title.class_,
+.hljs-type,
+.hljs-built_in,
+.hljs-class .hljs-title {
+  color: rgb(var(--c-code-type));
+}
+.hljs-variable,
+.hljs-params,
+.hljs-template-variable {
+  color: rgb(var(--c-code-variable));
+}
+.hljs-property,
+.hljs-attr,
+.hljs-attribute {
+  color: rgb(var(--c-code-property));
+}
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class {
+  color: rgb(var(--c-code-tag));
+}
+.hljs-meta,
+.hljs-meta .hljs-keyword {
+  color: rgb(var(--c-code-meta));
+}
+.hljs-operator,
+.hljs-punctuation {
+  color: rgb(var(--c-code-punctuation));
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
+/* Overlay code editor: transparent textarea above the highlighted <pre> layer */
+.code-editor-layer {
+  font-family: "JetBrains Mono", "Geist Mono Variable", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: 0;
+  tab-size: 2;
+  font-variant-ligatures: none;
+}
+textarea.code-editor-layer {
+  white-space: pre;
+  overflow: auto;
 }
 
 /* Inline blob cursor while streaming */
