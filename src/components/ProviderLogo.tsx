@@ -4,6 +4,7 @@ import { useId } from "react";
 import {
   Archive,
   ArrowDownToLine,
+  ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   ArrowUp,
@@ -115,6 +116,7 @@ const LUCIDE_MAP: Record<string, LucideIcon> = {
   warning: TriangleAlert,
   add_circle: CirclePlus,
   archive: Archive,
+  arrow_back: ArrowLeft,
   arrow_forward: ArrowRight,
   arrow_upward: ArrowUp,
   attach_file: Paperclip,

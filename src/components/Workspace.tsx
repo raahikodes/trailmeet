@@ -8,6 +8,8 @@ import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
 import { bridge, hasBridge } from "@/lib/bridge";
 import { DiffViewer } from "./DiffViewer";
+import { HighlightedLine } from "./HighlightedCode";
+import { highlightCode, languageForPath } from "@/lib/highlight";
 import type { DiffLine, DiffResult, GitCommitDetails, GitDiffMode } from "@/shared/types";
 
 interface ViewDiffData {
@@ -89,6 +91,8 @@ export function Workspace() {
   const openCompare = useApp((s) => s.openCompare);
   const workspaceTab = useApp((s) => s.workspaceTab);
   const setWorkspaceTab = useApp((s) => s.setWorkspaceTab);
+  const goBackWorkspaceTab = useApp((s) => s.goBackWorkspaceTab);
+  const activeConversationId = useApp((s) => s.activeConversationId);
   const selectedEditFile = useApp((s) => s.selectedEditFile);
   const setSelectedEditFile = useApp((s) => s.setSelectedEditFile);
   const diffTarget = useApp((s) => s.diffTarget);
@@ -104,7 +108,11 @@ export function Workspace() {
   const isRunning = useActiveConversationRunning();
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const chatScrollTopRef = useRef(0);
+  const stickRef = useRef(true);
+  const lastConversationRef = useRef<string | null>(activeConversationId);
   const [stick, setStick] = useState(true);
+  const highlightRef = useRef<HTMLPreElement>(null);
   const [diff, setDiff] = useState<DiffResult | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [viewData, setViewData] = useState<ViewDiffData | null>(null);
@@ -139,6 +147,25 @@ export function Workspace() {
   useEffect(() => {
     if (stick && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, stick, isRunning]);
+
+  // Restore the chat scroll position when returning from the diff/editor tabs (or other views).
+  const attachChatScroll = useCallback((node: HTMLDivElement | null) => {
+    scrollRef.current = node;
+    if (!node) return;
+    if (stickRef.current) node.scrollTop = node.scrollHeight;
+    else node.scrollTop = chatScrollTopRef.current;
+  }, []);
+
+  // A different conversation starts fresh at the bottom.
+  useEffect(() => {
+    if (lastConversationRef.current === activeConversationId) return;
+    lastConversationRef.current = activeConversationId;
+    chatScrollTopRef.current = 0;
+    stickRef.current = true;
+    setStick(true);
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [activeConversationId]);
 
   const refreshDiff = useCallback(async () => {
     if (!directory || !hasBridge()) {
@@ -286,6 +313,13 @@ export function Workspace() {
     return paths;
   }, [diff, editFilePath]);
 
+  const editLanguage = useMemo(() => languageForPath(editFilePath), [editFilePath]);
+  const diffPreviewLanguage = useMemo(() => languageForPath(diff?.files?.[0]?.path), [diff]);
+  const highlightedEditHtml = useMemo(() => {
+    const html = highlightCode(editContent, editLanguage);
+    return editContent.endsWith("\n") ? `${html}\n` : html;
+  }, [editContent, editLanguage]);
+
   useEffect(() => {
     if (workspaceTab !== "edit" || !editFilePath || !directory || !hasBridge()) return;
     let alive = true;
@@ -384,7 +418,9 @@ export function Workspace() {
         {diff.files[0].lines.slice(0, 10).map((l: DiffLine, i: number) => (
           <div key={i} className={`flex gap-3 px-4 py-0.5 ${l.type === "add" ? "bg-diff-add-bg text-diff-add-text" : l.type === "del" ? "bg-diff-del-bg text-diff-del-text" : l.type === "hunk" ? "bg-light-surface-container text-light-outline" : "text-light-on-surface-variant"}`}>
             <span className="w-6 text-right shrink-0 select-none tabular-nums">{l.type === "add" ? "+" : l.type === "del" ? "-" : (l.newNo ?? l.oldNo ?? "")}</span>
-            <span className="whitespace-pre">{l.text}</span>
+            <span className="whitespace-pre">
+              <HighlightedLine text={l.text} language={diffPreviewLanguage} />
+            </span>
           </div>
         ))}
       </div>
@@ -521,10 +557,13 @@ export function Workspace() {
           ) : (
             <div
               id="chat-messages-container"
-              ref={scrollRef}
+              ref={attachChatScroll}
               onScroll={(e) => {
                 const el = e.currentTarget;
-                setStick(el.scrollHeight - el.scrollTop - el.clientHeight < 90);
+                chatScrollTopRef.current = el.scrollTop;
+                const nextStick = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+                stickRef.current = nextStick;
+                setStick(nextStick);
               }}
               className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl max-w-3xl w-full mx-auto"
             >
@@ -558,6 +597,7 @@ export function Workspace() {
         <DiffViewer
           directory={directory}
           mode={effectiveMode}
+          onBack={() => goBackWorkspaceTab()}
           diff={viewData && viewData.key === targetKey ? viewData.diff : null}
           commit={viewData && viewData.key === targetKey ? viewData.commit : null}
           loading={viewLoading || (diffLoading && effectiveMode === "working")}
@@ -585,6 +625,15 @@ export function Workspace() {
           <div className="max-w-3xl w-full mx-auto flex flex-col gap-gutter-md flex-1 min-h-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-gutter-sm min-w-0">
+                <button
+                  type="button"
+                  onClick={() => goBackWorkspaceTab()}
+                  title="Back to previous view"
+                  aria-label="Back"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container shrink-0"
+                >
+                  <Ms name="arrow_back" className="text-[16px]" />
+                </button>
                 <Ms name="edit_note" className="text-[16px] text-light-primary" />
                 {editOptions.length > 0 ? (
                   <select
@@ -643,23 +692,40 @@ export function Workspace() {
             ) : (
               <div className="flex flex-col gap-2 flex-1 min-h-0">
                 <span className="font-mono text-[11px] text-light-on-surface-variant">
-                  UTF-8 · {editContent.split("\n").length} lines{editLoading ? " · loading…" : ""}
+                  UTF-8 · {editContent.split("\n").length} lines{editLanguage ? ` · ${editLanguage}` : ""}{editLoading ? " · loading…" : ""}
                 </span>
-                <textarea
-                  id="code-editor-textarea"
-                  spellCheck={false}
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-                      e.preventDefault();
-                      saveFile();
-                    }
-                  }}
-                  aria-label={`Edit ${editFilePath ?? "file"}`}
-                  placeholder={editLoading ? "Loading file…" : ""}
-                  className="w-full flex-1 min-h-[360px] p-gutter-lg rounded-lg border border-light-outline-variant bg-light-surface-container-lowest font-mono text-mono-md text-light-on-surface leading-[1.55] focus:outline-none focus:border-light-primary focus:ring-2 focus:ring-light-primary/15 resize-y"
-                />
+                <div className="relative flex-1 min-h-[360px] rounded-lg border border-light-outline-variant bg-light-surface-container-lowest focus-within:border-light-primary focus-within:ring-2 focus-within:ring-light-primary/15 overflow-hidden">
+                  <pre
+                    aria-hidden="true"
+                    ref={highlightRef}
+                    className="code-editor-layer pointer-events-none absolute inset-0 m-0 p-gutter-lg overflow-hidden font-mono text-mono-md text-light-on-surface leading-[1.55]"
+                  >
+                    <code className="hljs bg-transparent p-0" dangerouslySetInnerHTML={{ __html: highlightedEditHtml }} />
+                  </pre>
+                  <textarea
+                    id="code-editor-textarea"
+                    spellCheck={false}
+                    wrap="off"
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    onScroll={(e) => {
+                      const pre = highlightRef.current;
+                      if (!pre) return;
+                      pre.scrollTop = e.currentTarget.scrollTop;
+                      pre.scrollLeft = e.currentTarget.scrollLeft;
+                    }}
+                    onKeyDown={(e) => {
+                      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+                        e.preventDefault();
+                        saveFile();
+                      }
+                    }}
+                    aria-label={`Edit ${editFilePath ?? "file"}`}
+                    placeholder={editLoading ? "Loading file…" : ""}
+                    style={{ caretColor: "rgb(var(--c-light-primary))" }}
+                    className="code-editor-layer relative w-full h-full min-h-[360px] p-gutter-lg bg-transparent text-transparent placeholder:text-light-on-surface-variant border-0 rounded-lg focus:outline-none focus:ring-0 resize-none"
+                  />
+                </div>
               </div>
             )}
           </div>

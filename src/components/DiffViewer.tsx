@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "@/lib/store";
 import { Ms } from "./ProviderLogo";
 import { shortPath } from "@/lib/format";
+import { languageForPath } from "@/lib/highlight";
+import { HighlightedLine } from "./HighlightedCode";
 import { fileIcon, fileTextCls, gitRelativeTime, statusBadgeCls, statusCls, statusLabel, statusTitle } from "@/lib/gitUi";
 import type { DiffFile, DiffLine, DiffResult, GitCommitDetails, GitDiffMode } from "@/shared/types";
 
@@ -49,6 +51,7 @@ function buildSplitRows(lines: DiffLine[]): SplitRow[] {
 
 interface Props {
   directory: string;
+  onBack: () => void;
   mode: GitDiffMode;
   diff: DiffResult | null;
   commit: GitCommitDetails | null;
@@ -69,6 +72,7 @@ const LINE_STEP = 600;
 
 export function DiffViewer({
   directory,
+  onBack,
   mode,
   diff,
   commit,
@@ -93,6 +97,7 @@ export function DiffViewer({
     files.findIndex((f) => f.path === focusedPath),
   );
   const file: DiffFile | undefined = files.find((f) => f.path === focusedPath) ?? files[0];
+  const language = useMemo(() => languageForPath(file?.path), [file?.path]);
 
   useEffect(() => {
     setVisibleLines(INITIAL_LINES);
@@ -151,6 +156,15 @@ export function DiffViewer({
     <div className="shrink-0 px-gutter-xl pt-gutter-md pb-gutter-sm flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            title="Back to previous view"
+            aria-label="Back"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container shrink-0"
+          >
+            <Ms name="arrow_back" className="text-[16px]" />
+          </button>
           <Ms name={mode === "commit" ? "commit" : "difference"} className="text-[16px] text-brand shrink-0" />
           <h2 className="font-title text-title-md text-light-on-surface truncate">{title}</h2>
           {diff?.isRepo && (
@@ -453,8 +467,8 @@ export function DiffViewer({
                 }
                 return (
                   <div key={row.key} className="grid grid-cols-2 min-w-0">
-                    <SplitCell line={row.left} side="left" />
-                    <SplitCell line={row.right} side="right" />
+                    <SplitCell line={row.left} side="left" language={language} />
+                    <SplitCell line={row.right} side="right" language={language} />
                   </div>
                 );
               })}
@@ -491,7 +505,9 @@ export function DiffViewer({
                     <span className="w-10 text-right pr-2 shrink-0 select-none text-light-outline tabular-nums">{l.type === "add" ? "" : (l.oldNo ?? "")}</span>
                     <span className="w-10 text-right pr-2 shrink-0 select-none text-light-outline tabular-nums">{l.type === "del" ? "" : (l.newNo ?? "")}</span>
                     <span className="w-4 shrink-0 select-none font-semibold">{l.type === "add" ? "+" : l.type === "del" ? "-" : ""}</span>
-                    <span className="whitespace-pre pr-4">{l.text}</span>
+                    <span className="whitespace-pre pr-4">
+                      <HighlightedLine text={l.text} language={language} />
+                    </span>
                   </div>
                 );
               })}
@@ -522,7 +538,7 @@ export function DiffViewer({
   );
 }
 
-function SplitCell({ line, side }: { line?: DiffLine; side: "left" | "right" }) {
+function SplitCell({ line, side, language }: { line?: DiffLine; side: "left" | "right"; language: string | null }) {
   if (!line) {
     return (
       <div className={`flex min-h-[20px] min-w-0 border-light-outline-variant ${side === "left" ? "border-r" : ""} bg-light-surface-container-low/50`}>
@@ -543,7 +559,7 @@ function SplitCell({ line, side }: { line?: DiffLine; side: "left" | "right" }) 
       <span className="w-9 text-right pr-2 shrink-0 select-none text-light-outline tabular-nums">{lineNo ?? ""}</span>
       <span className="w-4 shrink-0 select-none font-semibold">{showAdd ? "+" : showDel ? "-" : ""}</span>
       <span className="flex-1 min-w-0 whitespace-pre-wrap break-words pr-3" title={line.text}>
-        {line.text}
+        <HighlightedLine text={line.text} language={language} />
       </span>
     </div>
   );

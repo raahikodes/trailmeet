@@ -8,6 +8,7 @@ import { buildContinuationPrompt, shouldForkImported } from "./continuation";
 
 export type View = "workspace" | "shell" | "history" | "projects" | "providers";
 export type Theme = "light" | "dark";
+export type WorkspaceTab = "chat" | "diff" | "edit";
 export type RightTab = "context" | "source" | "logs";
 export type DiffViewMode = "split" | "inline";
 export interface DiffTarget {
@@ -163,7 +164,8 @@ interface AppState {
   activeRunId: string | null;
   contextUsage: { input: number; output: number; max?: number } | null;
   runLogs: { at: number; providerId: ProviderId; line: string }[];
-  workspaceTab: "chat" | "diff" | "edit";
+  workspaceTab: WorkspaceTab;
+  workspaceTabHistory: WorkspaceTab[];
   selectedEditFile: string | null;
   rightTab: RightTab;
   gitDrafts: Record<string, string>;
@@ -212,7 +214,8 @@ interface AppState {
   closeTerminalTab: (id: string) => void;
   setTerminalHeight: (h: number) => void;
   setPaletteOpen: (open: boolean) => void;
-  setWorkspaceTab: (tab: "chat" | "diff" | "edit") => void;
+  setWorkspaceTab: (tab: WorkspaceTab) => void;
+  goBackWorkspaceTab: () => void;
   setSelectedEditFile: (file: string | null) => void;
   setRightTab: (tab: RightTab) => void;
   setGitDraft: (directory: string, text: string) => void;
@@ -352,6 +355,7 @@ export const useApp = create<AppState>((set, get) => ({
   contextUsage: null,
   runLogs: [],
   workspaceTab: "chat",
+  workspaceTabHistory: [],
   selectedEditFile: null,
   rightTab: "context",
   gitDrafts: {},
@@ -955,26 +959,55 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setTerminalHeight: (h) => set({ terminalHeight: h }),
   setPaletteOpen: (open) => set({ paletteOpen: open }),
-  setWorkspaceTab: (tab) => set({ workspaceTab: tab }),
+  setWorkspaceTab: (tab) => {
+    const { workspaceTab, workspaceTabHistory } = get();
+    if (tab === workspaceTab) return;
+    set({
+      workspaceTab: tab,
+      workspaceTabHistory: [...workspaceTabHistory, workspaceTab].slice(-20),
+    });
+  },
+  goBackWorkspaceTab: () => {
+    const { workspaceTab, workspaceTabHistory } = get();
+    if (workspaceTabHistory.length === 0) {
+      if (workspaceTab !== "chat") set({ workspaceTab: "chat" });
+      return;
+    }
+    const previous = workspaceTabHistory[workspaceTabHistory.length - 1];
+    set({
+      workspaceTab: previous,
+      workspaceTabHistory: workspaceTabHistory.slice(0, -1),
+    });
+  },
   setSelectedEditFile: (file) => set({ selectedEditFile: file }),
   setRightTab: (tab) => set({ rightTab: tab }),
   setGitDraft: (directory, text) => set({ gitDrafts: { ...get().gitDrafts, [directory]: text } }),
   setDiffViewMode: (mode) => set({ diffViewMode: mode }),
   setDiffTarget: (target) => set({ diffTarget: target }),
-  openGitDiff: (target) =>
+  openGitDiff: (target) => {
+    const state = get();
+    const nextHistory =
+      state.workspaceTab === "diff" ? state.workspaceTabHistory : [...state.workspaceTabHistory, state.workspaceTab].slice(-20);
     set({
       view: "workspace",
-      rail: get().rail === "shell" ? "workspace" : get().rail,
+      rail: state.rail === "shell" ? "workspace" : state.rail,
       workspaceTab: "diff",
+      workspaceTabHistory: nextHistory,
       diffTarget: { ...target, nonce: Date.now() + Math.random() },
-    }),
-  openCodeFile: (file) =>
+    });
+  },
+  openCodeFile: (file) => {
+    const state = get();
+    const nextHistory =
+      state.workspaceTab === "edit" ? state.workspaceTabHistory : [...state.workspaceTabHistory, state.workspaceTab].slice(-20);
     set({
       view: "workspace",
-      rail: get().rail === "shell" ? "workspace" : get().rail,
+      rail: state.rail === "shell" ? "workspace" : state.rail,
       workspaceTab: "edit",
+      workspaceTabHistory: nextHistory,
       selectedEditFile: file,
-    }),
+    });
+  },
   setAddCliOpen: (open) => set({ addCliOpen: open }),
   openAgentSetup: (providerId) => set({ setupAgentOpen: true, setupAgentInitial: providerId ?? null }),
   closeAgentSetup: () => set({ setupAgentOpen: false, setupAgentInitial: null }),
