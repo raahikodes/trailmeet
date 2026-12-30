@@ -27,7 +27,7 @@ const SUGGESTIONS: { title: string; desc: string; prompt: string; icon: string }
 function EmptyWorkspace({ provider, onSuggestion }: { provider: any; onSuggestion: (p: string) => void }) {
   return (
     <section id="panel-chat" role="tabpanel" className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center max-w-xl w-full mx-auto gap-gutter-lg py-gutter-xl">
+      <div className="flex-1 flex flex-col items-center justify-center max-w-2xl w-full mx-auto gap-gutter-lg py-gutter-xl">
         <div className="flex flex-col items-center text-center gap-gutter-sm">
           <div className="w-9 h-9 rounded-full bg-light-surface-container-low border border-light-outline-variant/40 text-light-on-surface flex items-center justify-center">
             <ProviderLogo id={provider.id} name={provider.name} className="w-[18px] h-[18px]" />
@@ -100,6 +100,7 @@ export function Workspace() {
   const toggleRightPanel = useApp((s) => s.toggleRightPanel);
   const sidebarCollapsed = useApp((s) => s.sidebarCollapsed);
   const rightPanelOpen = useApp((s) => s.rightPanelOpen);
+  const platform = useApp((s) => s.platform);
   const isRunning = useActiveConversationRunning();
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -400,7 +401,11 @@ export function Workspace() {
   return (
     <section className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest">
       {/* Whisper-quiet thread header */}
-      <header className="h-12 px-gutter-xl border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag">
+      <header
+        className={`h-12 border-b border-light-outline-variant/40 bg-light-surface-container-lowest flex items-center justify-between gap-gutter-md shrink-0 titlebar-drag ${
+          sidebarCollapsed && platform === "darwin" ? "pl-[44px] pr-gutter-xl" : "px-gutter-xl"
+        }`}
+      >
         <div className="flex items-center gap-gutter-sm min-w-0">
           <h1 className="font-headline text-title-md font-semibold text-light-on-surface truncate max-w-[520px]" title={meta?.title ?? "New session"}>
             {meta ? meta.title : `New ${provider.name} session`}
@@ -486,7 +491,7 @@ export function Workspace() {
       {/* Imported / read-only banner */}
       {meta && meta.source === "imported" && workspaceTab === "chat" && (
         <div className="px-gutter-xl pt-2 shrink-0">
-          <div className="max-w-2xl mx-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 text-light-on-surface-variant font-body text-label-sm leading-snug">
+          <div className="max-w-3xl mx-auto flex items-center gap-2 px-3 py-1.5 rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 text-light-on-surface-variant font-body text-label-sm leading-snug">
             <Ms name="history" className="text-[15px] shrink-0" />
             <span className="flex-1">
               Imported from <strong>{provider.name}</strong> history · {importedMessageCount} messages
@@ -521,7 +526,7 @@ export function Workspace() {
                 const el = e.currentTarget;
                 setStick(el.scrollHeight - el.scrollTop - el.clientHeight < 90);
               }}
-              className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl max-w-2xl w-full mx-auto"
+              className="flex-1 overflow-y-auto px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl max-w-3xl w-full mx-auto"
             >
               {messagesLoading && (
                 <div className="flex items-center justify-center gap-2 py-8 text-light-on-surface-variant font-body text-body-sm">

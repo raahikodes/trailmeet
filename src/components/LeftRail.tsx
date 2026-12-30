@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp, useActiveProvider, type TerminalTab } from "@/lib/store";
 import { Ms, ProviderLogo } from "./ProviderLogo";
-import { TrailmeetLogo } from "./TrailmeetLogo";
 import { basename, dateGroup, relativeTime, relativeTimeCompact, shortPath } from "@/lib/format";
 import { bridge, hasBridge } from "@/lib/bridge";
 import type { Conversation, ProviderId } from "@/shared/types";
@@ -600,22 +599,12 @@ export function LeftRail() {
       {/* Zone 0 — translucent provider rail (56px) with authentic provider marks */}
       <aside
         aria-label="AI CLI providers"
-        className="glass-rail w-14 shrink-0 border-r border-light-outline-variant/40 flex flex-col items-center justify-between min-h-0 select-none"
+        className="glass-rail relative w-14 shrink-0 flex flex-col items-center justify-between min-h-0 select-none"
       >
         <div className="flex flex-col items-center gap-2 w-full min-h-0">
           {/* Draggable spacer that leaves the native macOS traffic lights clear */}
           <div className="h-12 w-full shrink-0 titlebar-drag" aria-label="Window controls area" />
-          <button
-            type="button"
-            onClick={() => setView("workspace")}
-            title="Trailmeet workspace"
-            aria-label="Trailmeet workspace"
-            className="titlebar-no-drag w-9 h-9 rounded-lg hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change"
-          >
-            <TrailmeetLogo className="w-5 h-5" />
-          </button>
-          <span className="w-5 h-px bg-light-outline-variant/40 my-0.5" aria-hidden="true" />
-          <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col items-center gap-2 overflow-y-auto">
+          <div id="provider-tablist" role="tablist" aria-label="CLI Providers" aria-orientation="vertical" className="flex flex-col items-center gap-2 overflow-y-auto pt-1">
             {providers.map((p) => {
               const active = p.id === activeProvider;
               const isRunning = running.some((r) => r.providerId === p.id);
@@ -654,26 +643,19 @@ export function LeftRail() {
             <Ms name="add" className="text-[18px]" />
           </button>
         </div>
+        <span className="pointer-events-none absolute right-0 top-12 bottom-0 w-px bg-light-outline-variant/40" aria-hidden="true" />
       </aside>
 
       {!collapsed && (
         <aside
           aria-label="Projects and sessions"
-          className="glass-rail relative shrink-0 border-r border-light-outline-variant/40 flex flex-col justify-between min-h-0"
+          className="glass-rail relative shrink-0 flex flex-col justify-between min-h-0"
           style={{ width: sidebarWidth }}
         >
+          <span className="pointer-events-none absolute right-0 top-12 bottom-0 w-px bg-light-outline-variant/40 z-10" aria-hidden="true" />
           <div className="flex flex-col min-h-0 flex-1">
-            {/* Sidebar top actions — the 20px left inset keeps clear of the green macOS button beside the 56px rail */}
-            <div className="h-12 pl-[20px] pr-gutter-md flex items-center justify-between gap-gutter-sm shrink-0 titlebar-drag">
-              <button
-                type="button"
-                onClick={() => setView("workspace")}
-                aria-label="Switch workspace"
-                title="Trailmeet workspace"
-                className="titlebar-no-drag w-8 h-8 rounded-lg hover:bg-light-surface-container flex items-center justify-center shrink-0"
-              >
-                <TrailmeetLogo className="w-5 h-5" />
-              </button>
+            {/* Sidebar top actions — the left padding keeps clear of the macOS traffic lights beside the 56px rail */}
+            <div className="h-12 pl-[20px] pr-gutter-md flex items-center justify-end gap-gutter-sm shrink-0 titlebar-drag">
               <button
                 type="button"
                 aria-label="New chat session"
@@ -1010,12 +992,20 @@ export function LeftRail() {
               </button>
               <button
                 type="button"
-                aria-label="Toggle theme"
-                title={theme === "dark" ? "Switch to light mode (⌘⇧L)" : "Switch to dark mode (⌘⇧L)"}
+                role="switch"
+                aria-checked={theme === "dark"}
+                aria-label="Toggle dark mode"
+                title={theme === "dark" ? "Dark mode — switch to light" : "Light mode — switch to dark"}
                 onClick={() => toggleTheme()}
-                className="w-7 h-7 rounded-md hover:bg-light-surface-container flex items-center justify-center text-light-on-surface-variant hover:text-light-on-surface transition-colors duration-state-change shrink-0"
+                className="relative inline-flex items-center w-10 h-5 rounded-full border border-light-outline-variant/50 bg-light-surface-container transition-colors duration-state-change ease-state-change shrink-0"
               >
-                <Ms name={theme === "dark" ? "light_mode" : "dark_mode"} className="text-[16px]" />
+                <span
+                  className={`absolute top-0.5 left-0.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-light-surface-container-lowest text-light-on-surface shadow-sm transition-transform duration-200 ease-out ${
+                    theme === "dark" ? "translate-x-[18px]" : "translate-x-0"
+                  }`}
+                >
+                  <Ms name={theme === "dark" ? "dark_mode" : "light_mode"} className="text-[10px]" />
+                </span>
               </button>
             </div>
           </div>
