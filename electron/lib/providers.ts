@@ -1,5 +1,5 @@
 import path from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { ProviderId, ProviderStatus, Project } from "../../src/shared/types";
 import { HOME, exists, expandHome, findExecutable, readJson, runCmd } from "./util";
 
@@ -349,6 +349,26 @@ export function setCustomProviders(configs: { id: string; name: string; executab
   }
 }
 
+/** Model configured in ~/.codex/config.toml, so chats default to a model the user's account supports. */
+export function codexConfiguredModel(): string | null {
+  try {
+    const raw = readFileSync(expandHome("~/.codex/config.toml"), "utf8");
+    const match = raw.match(/^\s*model\s*=\s*["']([^"']+)["']/m);
+    return match?.[1]?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function codexModels(base: { id: string; label: string }[]): { id: string; label: string }[] {
+  const configured = codexConfiguredModel();
+  if (configured) {
+    return [{ id: configured, label: configured }, ...base.filter((m) => m.id !== configured)];
+  }
+  // Without a configured model, leave --model unset so Codex picks its own supported default.
+  return [{ id: "", label: "Codex default" }, ...base];
+}
+
 export function getAllProviderDefs(): ProviderDefinition[] {
   return [...PROVIDER_DEFS.filter((d) => d.id !== "custom"), ...dynamicDefs.values()];
 }
@@ -467,7 +487,7 @@ export async function detectProvider(
     historyLocation,
     historyCount,
     capabilities: def.capabilities,
-    models: def.models,
+    models: def.id === "codex" ? codexModels(def.models) : def.models,
     efforts: def.efforts,
     limitations: def.limitations,
     lastChecked: now,
@@ -527,10 +547,11 @@ export function buildRunArgs(
       return { args };
     }
     case "codex": {
-      const args = opts.resumeSessionId
-        ? ["exec", "--json", "resume", opts.resumeSessionId]
-        : ["exec", "--json"];
+      // Codex refuses to run outside a git repo / trusted directory unless this flag is passed.
+      const args = ["exec", "--json", "--skip-git-repo-check"];
       if (opts.model) args.push("--model", opts.model);
+      if (opts.approval === "auto") args.push("--dangerously-bypass-approvals-and-sandbox");
+      if (opts.resumeSessionId) args.push("resume", opts.resumeSessionId);
       args.push(fullPrompt);
       return { args };
     }

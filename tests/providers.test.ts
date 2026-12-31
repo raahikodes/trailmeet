@@ -36,6 +36,18 @@ test("antigravity run args attach the prompt to -p and put --output-format first
   assert.ok(!args.includes(prompt), "the prompt must not be left as a bare trailing argument");
 });
 
+test("codex run args always allow non-git directories and resume keeps options before the prompt", () => {
+  const def = getDef("codex");
+  const fresh = buildRunArgs(def, "Fix the bug", { model: "gpt-5-codex" }).args;
+  assert.deepEqual(fresh, ["exec", "--json", "--skip-git-repo-check", "--model", "gpt-5-codex", "Fix the bug"]);
+
+  const resumed = buildRunArgs(def, "Continue", { resumeSessionId: "thread-123" }).args;
+  assert.deepEqual(resumed, ["exec", "--json", "--skip-git-repo-check", "resume", "thread-123", "Continue"]);
+
+  const auto = buildRunArgs(def, "Fix it", { approval: "auto" }).args;
+  assert.ok(auto.includes("--dangerously-bypass-approvals-and-sandbox"));
+});
+
 test("only conversations in the Antigravity CLI conversation store are considered resumable", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "trailmeet-agy-store-"));
   try {
