@@ -103,7 +103,8 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
       cwd: cwd || process.cwd(),
       env: { ...providerEnv(def), PATH: augmentedPath() },
       detached: process.platform !== "win32",
-      stdio: ["pipe", "pipe", "pipe"],
+      // Providers receive the prompt in argv; only stdin-driven custom CLIs need a writable pipe.
+      stdio: [stdin !== undefined ? "pipe" : "ignore", "pipe", "pipe"],
     });
   } catch (err: any) {
     return { error: `Failed to start ${def.name}: ${err?.message ?? String(err)}` };
@@ -118,12 +119,15 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
   if (stdin !== undefined && child.stdin) {
     child.stdin.write(stdin);
     child.stdin.end();
-  } else {
-    child.stdin?.end();
   }
 
   let buffer = "";
   let stderrBuf = "";
+  const isCodexNoise = (line: string) =>
+    def.id === "codex" &&
+    /^(Reading additional input from stdin|Close stdin to start the turn|WARNING: This thread is configured to ask a human for approval|`codex exec` runs non-interactively|To review requests yourself, run this turn from the TUI|To change the thread's saved reviewer, pass|To disable approval prompts for this and future turns, pass)/i.test(
+      line.trim(),
+    );
   let accumulated = "";
   let reasoning = "";
   let sawStructured = false;
@@ -171,7 +175,16 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
     sawStructured = true;
     if (!obj || typeof obj !== "object") return;
     const type = String(obj.type ?? obj.event ?? "");
-    const candSession = obj.session_id ?? obj.sessionID ?? obj.sessionId ?? obj.conversation_id ?? obj.thread_id ?? obj.payload?.session_id ?? obj.part?.sessionID;
+    const candSession =
+      obj.session_id ??
+      obj.sessionID ??
+      obj.sessionId ??
+      obj.conversation_id ??
+      obj.thread_id ??
+      obj.step_update?.conversation_id ??
+      obj.result?.conversation_id ??
+      obj.payload?.session_id ??
+      obj.part?.sessionID;
     if (candSession && !sessionId) {
       sessionId = String(candSession);
       send({ type: "session", sessionId });
@@ -329,6 +342,39 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
       return;
     }
 
+    // ---- Antigravity (agy) stream-json: {event:"step_update"|"result", ...} ----
+    if (obj.event === "step_update" && obj.step_update) {
+      const step = obj.step_update;
+      if (step.step_type === "agent_response" && typeof step.text_delta === "string") {
+        if (step.state === "ACTIVE") {
+          emitDelta(step.text_delta);
+        } else if (step.state === "DONE" && !streamedText && step.text_delta.trim()) {
+          emitDelta(step.text_delta);
+        }
+      }
+      return;
+    }
+    if (obj.event === "result" && obj.result && typeof obj.result === "object") {
+      const res = obj.result;
+      const response = typeof res.response === "string" ? res.response : "";
+      if (response && !streamedText) emitTextSnapshot(response);
+      send({
+        type: "result",
+        text: accumulated || response || undefined,
+        tokens: res.usage
+          ? {
+              input: res.usage.input_tokens,
+              output: res.usage.output_tokens,
+              reasoning: res.usage.thinking_tokens,
+              cacheRead: res.usage.cache_read_tokens,
+            }
+          : undefined,
+        sessionId: sessionId ?? (res.conversation_id ? String(res.conversation_id) : undefined),
+      });
+      resultEmitted = true;
+      return;
+    }
+
     // ---- Misc / generic shapes ----
     if (typeof obj.result === "string" && (type === "final" || type === "complete" || type === "done" || type === "result")) {
       emitTextSnapshot(obj.result);
@@ -387,12 +433,14 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
 
   child.stderr?.on("data", (chunk: Buffer) => {
     const text = chunk.toString("utf8");
-    stderrBuf += text;
     for (const line of text.split(/\r?\n/)) {
-      if (line.trim()) {
-        send({ type: "stderr", text: line });
-        logFor(def.id, `stderr: ${line}`);
-      }
+      if (!line.trim()) continue;
+      // Codex prints non-interactive stdin / approval status lines on every run; they are harmless
+      // and confusing in chat errors and run logs, so keep them out of stderr handling.
+      if (isCodexNoise(line)) continue;
+      stderrBuf += line + "\n";
+      send({ type: "stderr", text: line });
+      logFor(def.id, `stderr: ${line}`);
     }
     const out = () => {
       const trimmed = chunk.toString("utf8").trim();
@@ -420,7 +468,12 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
     activeRuns.delete(runId);
     if (!resultEmitted) {
       if (!sawAnyText && !accumulated) {
-        const fallback = stderrBuf.trim().split(/\r?\n/).slice(-6).join("\n");
+        const fallback = stderrBuf
+          .trim()
+          .split(/\r?\n/)
+          .filter((line) => line.trim() && !isCodexNoise(line))
+          .slice(-6)
+          .join("\n");
         if (fallback && code !== 0) {
           send({ type: "error", text: fallback });
         } else if (!run.cancelled) {
