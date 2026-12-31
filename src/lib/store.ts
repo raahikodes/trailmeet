@@ -142,14 +142,16 @@ async function recordRunChanges(providerId: ProviderId, conversationId: string, 
     for (const p of new Set([...Object.keys(baseline.snapshot), ...Object.keys(afterSnap)])) {
       if (baseline.snapshot[p] !== afterSnap[p]) changed.add(p);
     }
-    if (!changed.size) return;
     const state = useApp.getState();
     const conv = (state.conversations[providerId] ?? []).find((c) => c.id === conversationId);
     const local = (conv as any)?.local as LocalConversation | undefined;
     if (!local) return;
-    const merged = Array.from(new Set([...(local.changedFiles ?? []), ...changed]));
-    if (merged.length === (local.changedFiles?.length ?? 0)) return;
-    const updatedLocal: LocalConversation = { ...local, changedFiles: merged };
+    const runChanged = Array.from(changed);
+    const merged = Array.from(new Set([...(local.changedFiles ?? []), ...runChanged]));
+    const prevLast = local.lastChangedFiles ?? [];
+    const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+    if (sameList(merged, local.changedFiles ?? []) && sameList(runChanged, prevLast)) return;
+    const updatedLocal: LocalConversation = { ...local, changedFiles: merged, lastChangedFiles: runChanged };
     const updatedConv = { ...localToConversation(updatedLocal), favorite: conv!.favorite, archived: conv!.archived, local: updatedLocal };
     const list = (state.conversations[providerId] ?? []).map((c) => (c.id === conversationId ? updatedConv : c));
     bridge().local.save(updatedLocal);
@@ -160,6 +162,17 @@ async function recordRunChanges(providerId: ProviderId, conversationId: string, 
   } catch {
     /* change tracking is best-effort and must never break the run flow */
   }
+}
+
+/** Context notes (e.g. reverted-file notices) appended by Trailmeet and not yet sent to the agent. */
+function trailingSystemNotes(messages: Message[]): string[] {
+  const notes: string[] = [];
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role !== "system" || !message.content?.trim()) break;
+    notes.unshift(message.content.trim());
+  }
+  return notes;
 }
 
 interface AppState {
@@ -254,6 +267,7 @@ interface AppState {
   removeQuickRun: (id: string) => Promise<boolean>;
   setProjectAlias: (key: string, alias: string) => Promise<boolean>;
   deleteLocal: (conv: Conversation) => Promise<void>;
+  revertLastChanges: (directory: string, paths: string[]) => Promise<boolean>;
   sendMessage: (text: string, files?: string[]) => Promise<void>;
   stopActiveRun: () => void;
   setComposer: (patch: { model?: string; effort?: string; mode?: string; sandbox?: boolean; approval?: string }) => void;
@@ -787,6 +801,79 @@ export const useApp = create<AppState>((set, get) => ({
     get().pushToast("Conversation deleted from workspace", "info");
   },
 
+  revertLastChanges: async (directory, paths) => {
+    if (!hasBridge() || !directory) return false;
+    const b = bridge();
+    const unique = Array.from(new Set((paths ?? []).filter(Boolean)));
+    if (!unique.length) return false;
+    try {
+      const [diff, gitState] = await Promise.all([
+        b.git.diff(directory, { mode: "working" }).catch(() => null),
+        b.git.state(directory).catch(() => null),
+      ]);
+      const staged = new Set<string>(((gitState as { staged?: { path: string }[] } | null)?.staged ?? []).map((f) => f.path));
+      const stagedTargets = unique.filter((p) => staged.has(p));
+      if (stagedTargets.length) await b.git.unstage(directory, stagedTargets);
+      const targets = unique.map((path) => {
+        const file = (diff?.files ?? []).find(
+          (f: { path: string; oldPath?: string }) => f.path === path || f.oldPath === path,
+        ) as { untracked?: boolean; status?: string } | undefined;
+        return { path, untracked: Boolean(file?.untracked || file?.status === "U" || file?.status === "?") };
+      });
+      const res = await b.git.discard(directory, targets);
+      if (!res?.ok) {
+        get().pushToast(res?.error ?? "Could not revert those files", "error");
+        return false;
+      }
+    } catch (err: any) {
+      get().pushToast(String(err?.message ?? err ?? "Could not revert those files"), "error");
+      return false;
+    }
+
+    const state = get();
+    const providerId = state.activeProvider;
+    const convId = state.activeConversationId;
+    const conv =
+      (convId ? state.conversations[providerId]?.find((c) => c.id === convId) : null) ?? state.activeConversationMeta;
+    const reverted = new Set(unique);
+    const listed = unique.length <= 3 ? unique.join(", ") : `${unique.slice(0, 3).join(", ")} +${unique.length - 3} more`;
+    const note = `The last modified changes in ${listed} were reverted by the user. Those files are back to their previous state — ignore the reverted edits and continue from the current files.`;
+    const noteMessage: Message = { id: uid("m"), role: "system", content: note, createdAt: Date.now() };
+
+    if (conv && (conv as any).local) {
+      const local: LocalConversation = { ...(conv as any).local };
+      const msgs = [...local.messages, noteMessage];
+      const changedFiles = (local.changedFiles ?? []).filter((p) => !reverted.has(p));
+      const lastChangedFiles = (local.lastChangedFiles ?? []).filter((p) => !reverted.has(p));
+      const updatedLocal: LocalConversation = {
+        ...local,
+        messages: msgs,
+        changedFiles,
+        lastChangedFiles,
+        updatedAt: Date.now(),
+      };
+      const updatedConv = { ...localToConversation(updatedLocal), favorite: conv.favorite, archived: conv.archived, local: updatedLocal };
+      const list = (state.conversations[providerId] ?? []).map((c) => (c.id === updatedLocal.id ? updatedConv : c));
+      await b.local.save(updatedLocal);
+      set({
+        conversations: { ...state.conversations, [providerId]: list },
+        activeConversationMeta: state.activeConversationId === updatedLocal.id ? updatedConv : state.activeConversationMeta,
+        messages: state.activeConversationId === updatedLocal.id ? msgs : state.messages,
+      });
+    } else if (conv) {
+      const msgs = [...state.messages, noteMessage];
+      const updatedMeta = { ...conv };
+      const list = (state.conversations[providerId] ?? []).map((c) => (c.id === conv.id ? updatedMeta : c));
+      set({
+        conversations: { ...state.conversations, [providerId]: list },
+        activeConversationMeta: state.activeConversationMeta?.id === conv.id ? updatedMeta : state.activeConversationMeta,
+        messages: msgs,
+      });
+    }
+    get().pushToast(`Reverted ${unique.length} file${unique.length === 1 ? "" : "s"}`, "success");
+    return true;
+  },
+
   sendMessage: async (text, files = []) => {
     if (!hasBridge()) return;
     const trimmed = text.trim();
@@ -858,6 +945,7 @@ export const useApp = create<AppState>((set, get) => ({
     // New Antigravity sessions have no CLI session id yet: seed the first turn with prior local
     // history so an imported IDE conversation (or a retried first turn) keeps its context.
     const pendingSeed: Message[] = providerId === "antigravity" && !local.nativeId ? [...local.messages] : [];
+    const pendingNotes = trailingSystemNotes(local.messages);
 
     // If continuing a native session, do not replay historical messages as fresh prompt.
     const now = Date.now();
@@ -903,9 +991,16 @@ export const useApp = create<AppState>((set, get) => ({
       fallbackPrompt: local.nativeId ? resumeFallbackPrompt : undefined,
       files: files.length ? files : undefined,
     };
+    const basePrompt = pendingSeed.length ? buildContinuationPrompt(pendingSeed, trimmed) ?? trimmed : trimmed;
+    // Carry Trailmeet workspace notes (e.g. reverted changes) into the agent's next prompt once,
+    // without initiating a separate agent turn for the note itself.
+    const promptWithNotes =
+      pendingNotes.length && !pendingSeed.length
+        ? `Workspace note from Trailmeet (not a new user request):\n${pendingNotes.map((n) => `- ${n}`).join("\n")}\n\n${basePrompt}`
+        : basePrompt;
     const res = await b.run.start({
       providerId,
-      prompt: pendingSeed.length ? buildContinuationPrompt(pendingSeed, trimmed) ?? trimmed : trimmed,
+      prompt: promptWithNotes,
       options,
       executable: provider.resolvedPath ?? undefined,
     });

@@ -99,11 +99,13 @@ export function MessageBubble({
   provider,
   streaming,
   changesCard,
+  hideActivity,
 }: {
   message: Message;
   provider?: ProviderStatus | { id: string; name: string; executable?: string; version?: string | null };
   streaming?: boolean;
   changesCard?: React.ReactNode;
+  hideActivity?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
@@ -131,14 +133,14 @@ export function MessageBubble({
           <span className="font-label text-label-sm text-light-on-surface-variant tabular-nums">{formatTime(message.createdAt)}</span>
         </div>
 
-        {message.reasoning && (
+        {!hideActivity && message.reasoning && (
           <details className="pl-gutter-md border-l-2 border-light-outline-variant/50">
             <summary className="cursor-pointer font-label text-label-sm text-light-on-surface-variant select-none">Reasoning</summary>
             <div className="mt-1 font-body text-body-sm text-light-on-surface-variant whitespace-pre-wrap max-h-64 overflow-y-auto">{message.reasoning}</div>
           </details>
         )}
 
-        {message.toolCalls && message.toolCalls.length > 0 && <ToolTimeline message={message} />}
+        {!hideActivity && message.toolCalls && message.toolCalls.length > 0 && <ToolTimeline message={message} />}
 
         {message.content ? (
           <div>
