@@ -84,6 +84,18 @@ test("continuation prompt includes usable prior messages and the latest user mes
   assert.equal(buildContinuationPrompt([], "hello"), null);
 });
 
+test("continuation prompt names the source provider for fresh-session fallbacks", () => {
+  const prior: Message[] = [
+    { id: "1", role: "user", content: "My favorite color is cobalt.", createdAt: 1 },
+    { id: "2", role: "assistant", content: "Noted — cobalt it is.", createdAt: 2 },
+  ];
+  const prompt = buildContinuationPrompt(prior, "What is my favorite color?", 10_000, "OpenAI Codex");
+  assert.ok(prompt);
+  assert.match(prompt!, /previous conversation with OpenAI Codex/);
+  assert.match(prompt!, /favorite color is cobalt/);
+  assert.match(prompt!, /User's latest message:\nWhat is my favorite color\?$/);
+});
+
 test("continuation prompt trims older turns but keeps the newest context within budget", () => {
   const prior: Message[] = [];
   for (let i = 0; i < 40; i++) {

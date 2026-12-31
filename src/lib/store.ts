@@ -849,6 +849,12 @@ export const useApp = create<AppState>((set, get) => ({
     }
     if (convEntry.source !== "local" || !convEntry.local) return;
     const local = convEntry.local;
+    // If a Codex resume fails because the native session store is missing/corrupt, retry the turn
+    // in a fresh Codex session with this transcript instead of surfacing the internal error.
+    const resumeFallbackPrompt =
+      local.nativeId && providerId === "codex"
+        ? buildContinuationPrompt(local.messages, trimmed, 160_000, "OpenAI Codex") ?? trimmed
+        : undefined;
     // New Antigravity sessions have no CLI session id yet: seed the first turn with prior local
     // history so an imported IDE conversation (or a retried first turn) keeps its context.
     const pendingSeed: Message[] = providerId === "antigravity" && !local.nativeId ? [...local.messages] : [];
@@ -894,6 +900,7 @@ export const useApp = create<AppState>((set, get) => ({
       sandbox: state.composerSandbox || undefined,
       approval: state.composerApproval !== "default" ? state.composerApproval : undefined,
       resumeSessionId: local.nativeId || undefined,
+      fallbackPrompt: local.nativeId ? resumeFallbackPrompt : undefined,
       files: files.length ? files : undefined,
     };
     const res = await b.run.start({

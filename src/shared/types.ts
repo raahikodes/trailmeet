@@ -138,6 +138,8 @@ export interface RunOptions {
   sandbox?: boolean;
   approval?: string;
   resumeSessionId?: string;
+  /** Prompt to use if resuming a stale/broken provider session fails and we continue in a fresh session. */
+  fallbackPrompt?: string;
   cwd: string;
   files?: string[];
   title?: string;
