@@ -15,7 +15,7 @@ function collect() {
 }
 
 test("setup recipes are defined for every built-in coding agent", () => {
-  const ids: ProviderId[] = ["opencode", "codex", "antigravity", "claude", "gemini", "aider", "cursor"];
+  const ids: ProviderId[] = ["opencode", "codex", "antigravity", "claude", "gemini", "cursor"];
   for (const id of ids) {
     assert.equal(hasSetupRecipe(id), true, `${id} should have a setup recipe`);
     const info = getProviderSetupInfo(id, "https://example.com/docs");

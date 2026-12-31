@@ -235,7 +235,7 @@ interface AppState {
   setView: (v: View) => void;
   setTheme: (t: Theme) => void;
   toggleTheme: () => void;
-  setActiveProvider: (id: ProviderId) => void;
+  setActiveProvider: (id: ProviderId, options?: { force?: boolean }) => void;
   refreshProviders: () => Promise<void>;
   detectProvider: (id: ProviderId, customExecutable?: string) => Promise<ProviderStatus | null>;
   loadHistory: (providerId: ProviderId, fresh?: boolean) => Promise<void>;
@@ -373,8 +373,8 @@ export const useApp = create<AppState>((set, get) => ({
   ready: false,
   home: "",
   platform: "",
-  view: "shell",
-  rail: "shell",
+  view: "workspace",
+  rail: "workspace",
   theme: "light",
   activeProvider: "opencode",
   providers: [],
@@ -474,14 +474,19 @@ export const useApp = create<AppState>((set, get) => ({
     if (hasBridge()) bridge().prefs.set({ theme });
   },
   toggleTheme: () => get().setTheme(get().theme === "dark" ? "light" : "dark"),
-  setActiveProvider: (id) => {
+  setActiveProvider: (id, options) => {
     const { activeProvider, activeConversationMeta } = get();
+    const provider = get().providers.find((p) => p.id === id);
+    // Uninstalled or signed-out CLIs open the in-app setup sheet instead of switching to a dead chat.
+    if (!options?.force && provider && (!provider.installed || provider.authStatus === "not-authenticated")) {
+      set({ setupAgentOpen: true, setupAgentInitial: id });
+      return;
+    }
     const keepRail = get().rail === "shell" ? "workspace" : get().rail;
     if (activeProvider === id) {
       set({ view: "workspace", rail: keepRail });
       return;
     }
-    const provider = get().providers.find((p) => p.id === id);
     set({
       activeProvider: id,
       view: "workspace",

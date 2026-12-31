@@ -414,7 +414,7 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
         /* not json — fall through */
       }
     }
-    // plain-text output (aider, custom, cursor, non-json modes)
+    // plain-text output (custom, cursor, non-json modes)
     if (!sawStructured) {
       emitDelta(line + "\n");
     }

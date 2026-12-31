@@ -369,6 +369,11 @@ export function LeftRail() {
   );
 
   const selectProvider = (id: ProviderId) => {
+    const target = providers.find((p) => p.id === id);
+    if (target && (!target.installed || target.authStatus === "not-authenticated")) {
+      useApp.getState().openAgentSetup(id);
+      return;
+    }
     if (view === "shell") setView("workspace");
     setActiveProvider(id);
   };
@@ -617,7 +622,13 @@ export function LeftRail() {
                   aria-selected={active}
                   aria-current={active ? "page" : undefined}
                   aria-label={p.name}
-                  title={`${p.name} — ${p.installed ? (p.version ? `v${p.version}` : "installed") : "not installed"}${isRunning ? " · running" : ""}${active ? " · active" : ""}`}
+                  title={`${p.name} — ${
+                    !p.installed || p.authStatus === "not-authenticated"
+                      ? "click to install & set up"
+                      : p.version
+                        ? `v${p.version}`
+                        : "installed"
+                  }${isRunning ? " · running" : ""}${active && p.installed ? " · active" : ""}`}
                   onClick={() => selectProvider(p.id)}
                   className={`relative inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors duration-state-change ease-state-change shrink-0 ${
                     active
@@ -905,6 +916,10 @@ export function LeftRail() {
                         key={p.id}
                         type="button"
                         onClick={() => {
+                          if (!p.installed || p.authStatus === "not-authenticated") {
+                            useApp.getState().openAgentSetup(p.id);
+                            return;
+                          }
                           setActiveProvider(p.id);
                           setView("providers");
                         }}

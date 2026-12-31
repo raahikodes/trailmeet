@@ -570,10 +570,16 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
   ) => {
     const open = openSections[id] !== false && openSections[id] === true;
     return (
-      <div className="flex items-center gap-1 pr-1.5 hover:bg-light-surface-container-low/60">
-        <button type="button" onClick={() => toggleSection(id)} className="flex-1 min-w-0 flex items-center gap-1 pl-2 pr-1 py-1.5 text-left" aria-expanded={open}>
-          <Ms name={open ? "expand_more" : "chevron_right"} className="text-[14px] text-light-on-surface-variant shrink-0" />
-          <span className={`font-label text-light-on-surface truncate ${opts.uppercase ? "text-[11px] uppercase tracking-wide" : "text-[13px]"}`}>{title}</span>
+      <div
+        className={`mx-1.5 my-0.5 flex items-center gap-1 pr-1 rounded-md border transition-colors ${
+          open
+            ? "border-light-outline-variant/60 bg-light-surface-container-low/80"
+            : "border-light-outline-variant/30 bg-light-surface-container-low/40"
+        } hover:bg-light-surface-container-low`}
+      >
+        <button type="button" onClick={() => toggleSection(id)} className="flex-1 min-w-0 flex items-center gap-1 pl-2.5 pr-1 py-1.5 text-left" aria-expanded={open}>
+          <Ms name={open ? "expand_more" : "chevron_right"} className={`text-[14px] shrink-0 ${open ? "text-light-on-surface" : "text-light-on-surface-variant"}`} />
+          <span className={`font-label font-semibold text-light-on-surface truncate ${opts.uppercase ? "text-[10.5px] uppercase tracking-[0.07em]" : "text-[12.5px]"}`}>{title}</span>
           {count !== null && (
             <span className={`ml-0.5 font-mono text-[10.5px] leading-4 px-1.5 rounded-full tabular-nums ${sectionBadge(tone)}`}>{count}</span>
           )}
@@ -618,72 +624,75 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
                 <button
                   type="button"
                   onClick={() => toggleDir(dirKey)}
-                  className="flex items-center gap-0.5 pl-2 pr-2 pt-1 pb-0.5 text-left text-light-on-surface-variant hover:text-light-on-surface"
+                  className="mx-1.5 my-0.5 flex items-center gap-1 rounded-md border border-light-outline-variant/30 bg-light-surface-container-low/50 px-2 py-1 text-left text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors"
                   title={group.dir}
                 >
                   <Ms name={dirCollapsed ? "chevron_right" : "expand_more"} className="text-[12px] shrink-0" />
-                  <span className="font-mono text-[10.5px] truncate flex-1">{group.dir}</span>
-                  <span className="font-mono text-[10px] opacity-70 tabular-nums">{group.files.length}</span>
+                  <span className="font-mono text-[10.5px] font-medium truncate flex-1">{group.dir}</span>
+                  <span className="font-mono text-[10px] text-light-outline tabular-nums">{group.files.length}</span>
                 </button>
               )}
-              {!dirCollapsed &&
-                group.files.map((f) => {
-                  const { name } = splitRepoPath(f.path);
-                  const selected =
-                    diffTarget?.path === f.path && (stagedList ? diffTarget.mode === "staged" : diffTarget.mode === "unstaged");
-                  return (
-                    <div
-                      key={`${stagedList ? "s" : "u"}:${f.path}`}
-                      role="button"
-                      tabIndex={0}
-                      title={f.path}
-                      onClick={() => openDiff(f, stagedList)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") openDiff(f, stagedList);
-                      }}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        setCtxMenu({ x: e.clientX, y: e.clientY, file: f, staged: stagedList });
-                      }}
-                      className={`group flex items-center gap-1.5 pl-3 pr-2 py-[4.5px] cursor-pointer transition-colors ${
-                        selected ? "bg-light-surface-container" : "hover:bg-light-surface-container-low"
-                      }`}
-                    >
-                      <Ms name={fileIcon(name)} className={`text-[13px] shrink-0 ${fileTextCls(name)}`} />
-                      <span className="flex-1 min-w-0 font-body text-[13px] leading-[17px] text-light-on-surface truncate">
-                        {group.dir ? name : f.path}
-                      </span>
-                      <span className="hidden group-hover:flex items-center gap-0.5 shrink-0">
-                        {stagedList ? (
-                          iconAction("remove", "Unstage Changes", () => unstageFiles([f.path]), { disabled: busy !== null })
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              title="Open File"
-                              aria-label="Open File"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openCodeFile(f.path);
-                              }}
-                              className="inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
-                            >
-                              <Ms name="open_in_new" className="text-[13px]" />
-                            </button>
-                            {iconAction("undo", "Discard Changes", () => discardFiles([{ path: f.path, untracked: f.status === "U" || f.status === "?" }]), {
-                              disabled: busy !== null,
-                              danger: true,
-                            })}
-                            {iconAction("add", "Stage Changes", () => stageFiles([f.path]), { disabled: busy !== null })}
-                          </>
-                        )}
-                      </span>
-                      <span className={`w-3.5 text-center font-mono text-[11px] font-medium shrink-0 ${statusCls(f.status)}`} title={statusTitle(f.status)}>
-                        {statusLabel(f.status)}
-                      </span>
-                    </div>
-                  );
-                })}
+              {!dirCollapsed && (
+                <div className={group.dir ? "ml-3.5 flex flex-col border-l border-light-outline-variant/50" : "flex flex-col"}>
+                  {group.files.map((f) => {
+                    const { name } = splitRepoPath(f.path);
+                    const selected =
+                      diffTarget?.path === f.path && (stagedList ? diffTarget.mode === "staged" : diffTarget.mode === "unstaged");
+                    return (
+                      <div
+                        key={`${stagedList ? "s" : "u"}:${f.path}`}
+                        role="button"
+                        tabIndex={0}
+                        title={f.path}
+                        onClick={() => openDiff(f, stagedList)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") openDiff(f, stagedList);
+                        }}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          setCtxMenu({ x: e.clientX, y: e.clientY, file: f, staged: stagedList });
+                        }}
+                        className={`group flex items-center gap-1.5 ${group.dir ? "pl-2.5" : "pl-3.5"} pr-2 py-[4.5px] cursor-pointer transition-colors ${
+                          selected ? "bg-light-surface-container" : "hover:bg-light-surface-container-low"
+                        }`}
+                      >
+                        <Ms name={fileIcon(name)} className={`text-[13px] shrink-0 ${fileTextCls(name)}`} />
+                        <span className={`flex-1 min-w-0 font-body leading-[17px] text-light-on-surface truncate ${group.dir ? "text-[12.5px]" : "text-[13px]"}`}>
+                          {group.dir ? name : f.path}
+                        </span>
+                        <span className="hidden group-hover:flex items-center gap-0.5 shrink-0">
+                          {stagedList ? (
+                            iconAction("remove", "Unstage Changes", () => unstageFiles([f.path]), { disabled: busy !== null })
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                title="Open File"
+                                aria-label="Open File"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openCodeFile(f.path);
+                                }}
+                                className="inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container"
+                              >
+                                <Ms name="open_in_new" className="text-[13px]" />
+                              </button>
+                              {iconAction("undo", "Discard Changes", () => discardFiles([{ path: f.path, untracked: f.status === "U" || f.status === "?" }]), {
+                                disabled: busy !== null,
+                                danger: true,
+                              })}
+                              {iconAction("add", "Stage Changes", () => stageFiles([f.path]), { disabled: busy !== null })}
+                            </>
+                          )}
+                        </span>
+                        <span className={`w-3.5 text-center font-mono text-[11px] font-medium shrink-0 ${statusCls(f.status)}`} title={statusTitle(f.status)}>
+                          {statusLabel(f.status)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -813,32 +822,49 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
           </div>
         </div>
 
-        {/* Repo row */}
-        <div className="px-3 pb-1 relative">
+        {/* Workspace / repository directory selector — styled as an obvious button */}
+        <div className="px-3 pb-1.5 relative">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (projects.length > 1) {
-                setRepoMenuOpen((v) => !v);
-                setBranchMenuOpen(false);
-                setCommitMenuOpen(false);
-              }
+              setRepoMenuOpen((v) => !v);
+              setBranchMenuOpen(false);
+              setCommitMenuOpen(false);
+              setMoreMenuOpen(false);
             }}
+            aria-haspopup="menu"
+            aria-expanded={repoMenuOpen}
             title={`${state.repoName || project?.name || "repository"} — ${shortPath(state.repoRoot || directory)}`}
-            className={`w-full flex items-center gap-2 py-1 rounded text-left ${projects.length > 1 ? "hover:bg-light-surface-container-low px-1 -mx-1" : ""}`}
+            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border transition-colors duration-state-change ease-state-change text-left ${
+              repoMenuOpen
+                ? "border-light-primary/50 bg-light-surface-container-low ring-1 ring-light-primary/15"
+                : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low shadow-sm"
+            }`}
           >
-            <Ms name="folder_git" className="text-[16px] text-brand shrink-0" />
-            <span className="font-label text-[14px] text-light-on-surface truncate flex-1">{state.repoName || project?.name || "repository"}</span>
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-light-surface-container text-brand shrink-0">
+              <Ms name="folder_git" className="text-[15px]" />
+            </span>
+            <span className="flex-1 min-w-0 flex flex-col">
+              <span className="font-label text-[13px] font-semibold text-light-on-surface truncate leading-tight">
+                {state.repoName || project?.name || "repository"}
+              </span>
+              <span className="font-mono text-[10px] text-light-on-surface-variant truncate leading-tight">
+                {shortPath(state.repoRoot || directory)}
+              </span>
+            </span>
             {state.operation && (
               <span className="px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-[10px] shrink-0">{state.operation}</span>
             )}
-            {projects.length > 1 && <Ms name="expand_more" className="text-[14px] text-light-on-surface-variant shrink-0" />}
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-[11px] shrink-0">Git</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-[10.5px] shrink-0">Git</span>
+            <Ms name="expand_more" className={`text-[15px] shrink-0 transition-transform ${repoMenuOpen ? "rotate-180 text-light-on-surface" : "text-light-on-surface-variant"}`} />
           </button>
-          {repoMenuOpen && projects.length > 1 && (
-            <div className="absolute left-2 right-2 top-8 z-50 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1 max-h-64 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          {repoMenuOpen && (
+            <div className="absolute left-3 right-3 top-full z-50 mt-1 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1 max-h-72 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
               <div className="px-3 py-1 font-label text-[10px] uppercase tracking-wide text-light-on-surface-variant">Repositories</div>
+              {projects.length === 0 && (
+                <div className="px-3 py-1.5 font-body text-[12px] text-light-on-surface-variant">No projects registered yet.</div>
+              )}
               {projects.map((p) => (
                 <button
                   key={p.id}
@@ -856,6 +882,17 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
                   </span>
                 </button>
               ))}
+              <div className="my-1 h-px bg-light-outline-variant/60" />
+              <button
+                type="button"
+                onClick={() => {
+                  setRepoMenuOpen(false);
+                  setView("projects");
+                }}
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[12.5px] text-light-on-surface hover:bg-light-surface-container-low"
+              >
+                <Ms name="folder_open" className="text-[14px] text-light-on-surface-variant" /> Manage projects
+              </button>
             </div>
           )}
         </div>

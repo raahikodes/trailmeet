@@ -64,7 +64,6 @@ test("only conversations in the Antigravity CLI conversation store are considere
 test("imported Antigravity sessions that aren't natively resumable can fork with context", () => {
   assert.equal(shouldForkImported("antigravity", false), true);
   assert.equal(shouldForkImported("antigravity", true), false);
-  assert.equal(shouldForkImported("aider", false), false);
   assert.equal(shouldForkImported("opencode", true), false);
 });
 

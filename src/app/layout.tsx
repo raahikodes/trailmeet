@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s · Trailmeet",
   },
   description:
-    "Trailmeet is a free, open-source desktop workspace that brings OpenCode, Codex, Claude Code, Antigravity, Gemini CLI, Aider and Cursor CLI together — native history, real terminals, projects and Git source control in one local-first app.",
+    "Trailmeet is a free, open-source desktop workspace that brings OpenCode, Codex, Claude Code, Antigravity, Gemini CLI and Cursor CLI together — native history, real terminals, projects and Git source control in one local-first app.",
   applicationName: "Trailmeet",
   keywords: [
     "Trailmeet",
@@ -21,7 +21,6 @@ export const metadata: Metadata = {
     "Claude Code desktop workspace",
     "Google Antigravity CLI",
     "Gemini CLI GUI",
-    "Aider GUI",
     "Cursor CLI manager",
     "AI coding agent manager macOS",
     "local-first developer tools",

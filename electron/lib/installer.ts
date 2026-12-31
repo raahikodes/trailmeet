@@ -53,13 +53,6 @@ const RECIPES: Partial<Record<ProviderId, SetupRecipe>> = {
     login: { args: [], label: "Launch Gemini & sign in", hint: "On first run choose Login with Google or enter a Gemini API key." },
     hint: "Google now also offers Antigravity (agy) for individuals — you can use either agent in Trailmeet.",
   },
-  aider: {
-    methods: [
-      { id: "pip", label: "Python pip", command: "python3 -m pip install --user -U aider-chat", description: "Requires Python 3 and pip on PATH." },
-      { id: "uv", label: "uv tool", command: "uv tool install aider-chat", description: "Requires uv on PATH." },
-    ],
-    login: { args: [], label: "Open Aider & check setup", hint: "Aider uses API keys from your shell environment (e.g. ANTHROPIC_API_KEY, OPENAI_API_KEY). Add one to ~/.zshrc, reopen the terminal, then launch Aider." },
-  },
   cursor: {
     methods: [
       { id: "script", label: "Official install script", command: "curl https://cursor.com/install -fsS | bash", description: "Installs the cursor-agent CLI and adds it to PATH." },

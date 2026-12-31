@@ -192,38 +192,6 @@ export const PROVIDER_DEFS: ProviderDefinition[] = [
     docsUrl: "https://github.com/google-gemini/gemini-cli",
   },
   {
-    id: "aider",
-    name: "Aider",
-    tagline: "AI pair programming in your terminal",
-    color: "#20c997",
-    glyph: "AI",
-    binaries: ["aider"],
-    versionArgs: ["--version"],
-    configPaths: ["~/.aider.conf.yml", "~/.aider"],
-    authPaths: ["~/.aider.conf.yml", "~/.env"],
-    historyPath: "~/.aider.chat.history.md",
-    models: [
-      { id: "sonnet", label: "Claude Sonnet" },
-      { id: "gpt-4o", label: "GPT-4o" },
-      { id: "deepseek/deepseek-chat", label: "DeepSeek Chat" },
-    ],
-    efforts: [],
-    capabilities: {
-      streaming: true,
-      resume: false,
-      modelSelection: true,
-      reasoningEffort: false,
-      approvals: false,
-      sandbox: false,
-      attachments: true,
-      history: true,
-      interactiveTerminal: true,
-      compare: true,
-    },
-    limitations: ["Aider does not support resuming non-interactive sessions; imported chat history is read-only."],
-    docsUrl: "https://aider.chat/docs/",
-  },
-  {
     id: "cursor",
     name: "Cursor CLI",
     tagline: "Cursor agent in the terminal",
@@ -581,12 +549,6 @@ export function buildRunArgs(
       if (opts.model) args.push("--model", opts.model);
       if (opts.resumeSessionId) args.push("--resume", opts.resumeSessionId);
       args.push(fullPrompt);
-      return { args };
-    }
-    case "aider": {
-      const args = ["--message", fullPrompt, "--no-auto-commits", "--yes"];
-      if (opts.model) args.push("--model", opts.model);
-      for (const f of files) args.push(f);
       return { args };
     }
     case "cursor": {

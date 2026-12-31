@@ -108,6 +108,8 @@ export function ProvidersView() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-md">
           {providers.map((p) => {
             const isEditing = editingExec === p.id;
+            const setupNeeded =
+              !p.installed || p.authStatus === "not-authenticated" || p.health === "degraded" || p.health === "error";
             return (
               <div key={p.id} className={`rounded-lg border p-gutter-lg flex flex-col gap-2 ${p.installed ? "border-light-outline-variant bg-light-surface-container-lowest" : "border-light-outline-variant/70 bg-light-surface-container-low"}`}>
                 <div className="flex items-start gap-3">
@@ -205,7 +207,7 @@ export function ProvidersView() {
                     <Ms name={detecting === p.id ? "progress_activity" : "refresh"} className={`text-[15px] ${detecting === p.id ? "animate-spin" : ""}`} />
                     {p.installed ? "Verify" : "Detect"}
                   </button>
-                  {!p.custom && (
+                  {!p.custom && setupNeeded && (
                     <button
                       type="button"
                       onClick={() => openAgentSetup(p.id)}
@@ -214,7 +216,7 @@ export function ProvidersView() {
                           ? "border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low text-light-on-surface"
                           : "bg-brand text-white hover:opacity-90"
                       }`}
-                      title={p.installed ? "Sign in or reconfigure this agent with the in-app setup" : "Install this CLI and sign in from the app"}
+                      title={p.installed ? "Sign in to this agent from the app" : "Install this CLI and sign in from the app"}
                     >
                       <Ms name={p.installed ? "key" : "download"} className="text-[15px]" /> {p.installed ? "Sign in / setup" : "Install & set up"}
                     </button>
@@ -308,7 +310,7 @@ export function ProvidersView() {
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant leading-relaxed">
             Each provider is an independent adapter with its own verified CLI invocation (stdin/stdout streaming, JSON/NDJSON where the CLI supports it) and its own read-only history reader. Providers that do not expose a public
-            history interface (Cursor) or resume mechanism (Aider) are marked accordingly — Trailmeet never fabricates history or writes to undocumented provider databases. Imported conversations keep their original provider session
+            history interface (Cursor) is marked accordingly — Trailmeet never fabricates history or writes to undocumented provider databases. Imported conversations keep their original provider session
             ID and raw metadata alongside a normalized message view.
           </p>
         </div>

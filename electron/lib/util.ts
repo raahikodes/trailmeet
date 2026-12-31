@@ -17,7 +17,6 @@ export function augmentedPath(): string {
     path.join(HOME, ".cargo/bin"),
     path.join(HOME, ".gemini/bin"),
     path.join(HOME, ".cursor/bin"),
-    path.join(HOME, ".aider/bin"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",
