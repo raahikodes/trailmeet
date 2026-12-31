@@ -193,6 +193,8 @@ export interface LocalConversation {
   tokens: TokenUsage;
   /** Working-tree file paths modified during runs in this conversation (used to scope diff/edit cards). */
   changedFiles?: string[];
+  /** File paths modified in the most recent agent run only (shown in the Context tab with revert). */
+  lastChangedFiles?: string[];
 }
 
 export interface CustomProviderConfig {

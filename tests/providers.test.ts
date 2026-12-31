@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildRunArgs, getDef, isAntigravityCliConversation } from "../electron/lib/providers";
 import { buildContinuationPrompt, shouldForkImported } from "../src/lib/continuation";
-import type { Message } from "../src/shared/types";
+import { lastTurnChangedFiles } from "../src/lib/chatChanges";
+import type { DiffFile, Message } from "../src/shared/types";
 
 test("antigravity prefers the current agy binary on PATH over the legacy install path", () => {
   const def = getDef("antigravity");
@@ -94,6 +95,31 @@ test("continuation prompt names the source provider for fresh-session fallbacks"
   assert.match(prompt!, /previous conversation with OpenAI Codex/);
   assert.match(prompt!, /favorite color is cobalt/);
   assert.match(prompt!, /User's latest message:\nWhat is my favorite color\?$/);
+});
+
+test("continuation prompt preserves Trailmeet workspace notes for agent context", () => {
+  const prior: Message[] = [
+    { id: "1", role: "user", content: "Edit a.ts", createdAt: 1 },
+    { id: "2", role: "assistant", content: "Done", createdAt: 2 },
+    { id: "3", role: "system", content: "The last modified changes in a.ts were reverted by the user.", createdAt: 3 },
+  ];
+  const prompt = buildContinuationPrompt(prior, "Continue", 10_000, "OpenAI Codex");
+  assert.ok(prompt);
+  assert.match(prompt!, /Trailmeet workspace note: The last modified changes in a\.ts were reverted/);
+});
+
+test("lastTurnChangedFiles prefers per-run tracked files and infers the latest turn otherwise", () => {
+  const file = (p: string): DiffFile => ({ path: p, additions: 1, deletions: 0, lines: [] });
+  const files = [file("a.ts"), file("b.ts")];
+  const messages: Message[] = [
+    { id: "u1", role: "user", content: "edit a", createdAt: 1 },
+    { id: "a1", role: "assistant", content: "", createdAt: 2, toolCalls: [{ id: "t1", name: "edit", input: '{"filePath":"a.ts"}' }] },
+    { id: "u2", role: "user", content: "edit b", createdAt: 3 },
+    { id: "a2", role: "assistant", content: "", createdAt: 4, toolCalls: [{ id: "t2", name: "edit", input: '{"filePath":"b.ts"}' }] },
+  ];
+  assert.deepEqual(lastTurnChangedFiles(messages, files).map((f) => f.path), ["b.ts"]);
+  assert.deepEqual(lastTurnChangedFiles(messages, files, ["a.ts"]).map((f) => f.path), ["a.ts"]);
+  assert.deepEqual(lastTurnChangedFiles(messages, files, []).map((f) => f.path), []);
 });
 
 test("continuation prompt trims older turns but keeps the newest context within budget", () => {

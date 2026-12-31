@@ -6,7 +6,8 @@ import { Ms } from "./ProviderLogo";
 import { SourceControlPanel } from "./SourceControlPanel";
 import { bridge, hasBridge } from "@/lib/bridge";
 import { formatTokens, shortPath } from "@/lib/format";
-import type { GitState } from "@/shared/types";
+import { lastTurnChangedFiles } from "@/lib/chatChanges";
+import type { DiffResult, GitState } from "@/shared/types";
 
 function Card({ icon, title, right, children }: { icon: string; title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -31,6 +32,9 @@ export function InspectorPanel() {
   const terminalTabs = useApp((s) => s.terminalTabs);
   const shellInfo = useApp((s) => s.shellInfo);
   const messages = useApp((s) => s.messages);
+  const activeConversationMeta = useApp((s) => s.activeConversationMeta);
+  const openGitDiff = useApp((s) => s.openGitDiff);
+  const revertLastChanges = useApp((s) => s.revertLastChanges);
   const contextUsage = useApp((s) => s.contextUsage);
   const runLogs = useApp((s) => s.runLogs);
   const running = useApp((s) => s.running);
@@ -41,14 +45,16 @@ export function InspectorPanel() {
   const setActiveTerminal = useApp((s) => s.setActiveTerminal);
   const pushToast = useApp((s) => s.pushToast);
 
-  const directory = project?.directory || "";
+  const directory = activeConversationMeta?.projectPath || project?.directory || "";
   const dirRef = useRef(directory);
   dirRef.current = directory;
 
   /* --------------------------- Repository state --------------------------- */
   const [git, setGit] = useState<GitState | null>(null);
+  const [workDiff, setWorkDiff] = useState<DiffResult | null>(null);
   const [gitError, setGitError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [revertBusy, setRevertBusy] = useState(false);
 
   const refreshGit = useCallback(async () => {
     const dir = dirRef.current;
@@ -58,9 +64,13 @@ export function InspectorPanel() {
       return;
     }
     try {
-      const next: GitState = await bridge().git.state(dir);
+      const [next, nextDiff] = await Promise.all([
+        bridge().git.state(dir),
+        bridge().git.diff(dir, { mode: "working" }).catch(() => null),
+      ]);
       if (dirRef.current !== dir) return;
       setGit(next);
+      setWorkDiff(nextDiff);
       setGitError(next && !next.isRepo && next.error ? next.error : null);
     } catch (err: any) {
       if (dirRef.current !== dir) return;
@@ -80,6 +90,7 @@ export function InspectorPanel() {
   // Reset + initial read whenever the active project directory changes.
   useEffect(() => {
     setGit(null);
+    setWorkDiff(null);
     setGitError(null);
     if (!directory) return;
     refreshGit();
@@ -117,6 +128,31 @@ export function InspectorPanel() {
   const runningShells = terminalTabs.filter((t) => t.kind === "shell" && !t.exited).length;
   const runningHere = running.filter((r) => r.providerId === provider?.id);
   const isShell = view === "shell";
+
+  const lastChanges = useMemo(
+    () => lastTurnChangedFiles(messages, workDiff?.files ?? [], activeConversationMeta?.local?.lastChangedFiles),
+    [messages, workDiff, activeConversationMeta?.local?.lastChangedFiles],
+  );
+
+  const handleRevertChanges = async (paths: string[]) => {
+    if (!directory || !paths.length || revertBusy) return;
+    if (runningHere.length > 0) {
+      pushToast("Wait for the agent to finish before reverting changes.", "info");
+      return;
+    }
+    const scope = paths.length === 1 ? paths[0] : `${paths.length} files`;
+    const ok = window.confirm(
+      `Revert the last changes to ${scope}?\n\nThis restores the saved version of those files and tells ${provider?.name ?? "the agent"} that its last edits were reverted. No agent run is started.`,
+    );
+    if (!ok) return;
+    setRevertBusy(true);
+    try {
+      await revertLastChanges(directory, paths);
+      await refreshGit();
+    } finally {
+      setRevertBusy(false);
+    }
+  };
 
   const changesCount = git?.isRepo ? git.staged.length + git.unstaged.length + git.conflicts.length : 0;
   const projectIsRepo = git ? git.isRepo : project?.vcs?.isRepo === true;
@@ -375,6 +411,82 @@ export function InspectorPanel() {
                 </div>
               ) : (
                 <p className="font-body text-body-sm text-light-on-surface-variant">{provider?.name ?? "OpenCode"} is idle.</p>
+              )}
+            </Card>
+
+            <Card
+              icon="difference"
+              title="Last Changes"
+              right={
+                lastChanges.length > 0 ? (
+                  <div className="flex items-center gap-1">
+                    <span className="font-mono text-mono-sm px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant tabular-nums">
+                      {lastChanges.length}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={revertBusy || !directory || runningHere.length > 0}
+                      onClick={() => handleRevertChanges(lastChanges.map((f) => f.path))}
+                      title="Revert all files changed in the last agent turn"
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-error hover:border-light-error/40 hover:bg-light-error-container/30 disabled:opacity-40 font-label text-[11px] transition-colors"
+                    >
+                      <Ms name={revertBusy ? "progress_activity" : "undo"} className={`text-[12px] ${revertBusy ? "animate-spin" : ""}`} />
+                      Revert
+                    </button>
+                  </div>
+                ) : undefined
+              }
+            >
+              {lastChanges.length === 0 ? (
+                <p className="font-body text-body-sm text-light-on-surface-variant">
+                  No file changes from the last agent turn.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-1">
+                    {lastChanges.map((f) => (
+                      <div
+                        key={f.path}
+                        className="group flex items-center gap-1.5 rounded-lg border border-light-outline-variant/30 bg-light-surface-container-lowest px-2 py-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openGitDiff({ mode: "working", path: f.path })}
+                          title={`Open diff for ${f.path}`}
+                          className="flex-1 min-w-0 text-left"
+                        >
+                          <span className="block font-mono text-[11px] text-light-on-surface truncate">{f.path}</span>
+                          <span className="font-mono text-[10px] text-light-on-surface-variant tabular-nums">
+                            <span className="text-diff-add-text">+{f.additions}</span>{" "}
+                            <span className="text-diff-del-text">-{f.deletions}</span>
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={revertBusy || runningHere.length > 0}
+                          onClick={() => handleRevertChanges([f.path])}
+                          title={`Revert ${f.path}`}
+                          aria-label={`Revert ${f.path}`}
+                          className="inline-flex items-center justify-center w-6 h-6 rounded-md text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container/40 disabled:opacity-40 transition-colors shrink-0"
+                        >
+                          <Ms name="undo" className="text-[13px]" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={revertBusy || !directory || runningHere.length > 0}
+                    onClick={() => handleRevertChanges(lastChanges.map((f) => f.path))}
+                    className="inline-flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40 font-label text-label-sm transition-colors"
+                  >
+                    <Ms name={revertBusy ? "progress_activity" : "undo"} className={`text-[13px] ${revertBusy ? "animate-spin" : ""}`} />
+                    Revert last changes
+                  </button>
+                  <p className="font-body text-[11px] leading-snug text-light-on-surface-variant">
+                    Reverting restores these files and adds a note to this chat so the agent knows its last edits were reverted — no new agent response is generated.
+                  </p>
+                </div>
               )}
             </Card>
 

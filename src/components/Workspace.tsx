@@ -5,13 +5,15 @@ import { useApp, useActiveProvider, useActiveConversationRunning } from "@/lib/s
 import { shouldForkImported } from "@/lib/continuation";
 import { Ms, ProviderLogo } from "./ProviderLogo";
 import { MessageBubble } from "./MessageBubble";
+import { StepsPanel, activityItemsForMessage, type StepItem } from "./StepsPanel";
 import { Composer } from "./Composer";
 import { bridge, hasBridge } from "@/lib/bridge";
 import { DiffViewer } from "./DiffViewer";
 import { HighlightedLine } from "./HighlightedCode";
 import { highlightCode, languageForPath } from "@/lib/highlight";
 import { touchedDiffFiles } from "@/lib/chatChanges";
-import type { DiffFile, DiffLine, DiffResult, GitCommitDetails, GitDiffMode } from "@/shared/types";
+import { formatTime } from "@/lib/format";
+import type { DiffFile, DiffLine, DiffResult, GitCommitDetails, GitDiffMode, Message } from "@/shared/types";
 
 interface ViewDiffData {
   key: string;
@@ -391,7 +393,63 @@ export function Workspace() {
 
   const importedMessageCount = !messagesLoading && messages.length > 0 ? messages.length : meta?.messageCount ?? 0;
   const lastAssistantId = useMemo(() => [...messages].reverse().find((m) => m.role === "assistant")?.id, [messages]);
+  const lastAssistantIndex = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return i;
+    return -1;
+  }, [messages]);
   const streamingMessageId = isRunning ? lastAssistantId : null;
+
+  // Group consecutive reasoning/tool steps into one collapsible steps block (Multica-style) while
+  // keeping final assistant answers and user prompts as normal bubbles.
+  type ChatSegment =
+    | { kind: "message"; key: string; message: Message; index: number; hideActivity?: boolean }
+    | { kind: "steps"; key: string; items: StepItem[]; sourceIds: string[]; lastActivityOnlyIndex: number }
+    | { kind: "note"; key: string; message: Message };
+  const chatSegments = useMemo<ChatSegment[]>(() => {
+    const segments: ChatSegment[] = [];
+    let items: StepItem[] = [];
+    let sourceIds: string[] = [];
+    let firstId: string | null = null;
+    let lastActivityOnlyIndex = -1;
+    const flush = () => {
+      if (!items.length) return;
+      segments.push({ kind: "steps", key: `steps-${firstId}`, items, sourceIds, lastActivityOnlyIndex });
+      items = [];
+      sourceIds = [];
+      firstId = null;
+      lastActivityOnlyIndex = -1;
+    };
+    messages.forEach((message, idx) => {
+      if (message.role === "system") {
+        flush();
+        segments.push({ kind: "note", key: message.id, message });
+        return;
+      }
+      if (message.role !== "assistant") {
+        flush();
+        segments.push({ kind: "message", key: message.id, message, index: idx });
+        return;
+      }
+      const activity = activityItemsForMessage(message);
+      const hasText = Boolean(message.content?.trim());
+      if (activity.length) {
+        if (!items.length) firstId = message.id;
+        items.push(...activity);
+        sourceIds.push(message.id);
+        if (!hasText) {
+          lastActivityOnlyIndex = idx;
+          return;
+        }
+        flush();
+        segments.push({ kind: "message", key: message.id, message, index: idx, hideActivity: true });
+        return;
+      }
+      flush();
+      segments.push({ kind: "message", key: message.id, message, index: idx });
+    });
+    flush();
+    return segments;
+  }, [messages]);
 
   if (!provider) {
     return (
@@ -592,15 +650,44 @@ export function Workspace() {
               {!messagesLoading && messages.length === 0 && meta && (
                 <div className="rounded-lg border border-dashed border-light-outline-variant p-8 text-center font-body text-body-sm text-light-on-surface-variant">No readable messages were found in this conversation.</div>
               )}
-              {messages.map((m, idx) => {
+              {chatSegments.map((seg) => {
+                if (seg.kind === "note") {
+                  return (
+                    <div key={seg.key} className="flex justify-center">
+                      <div className="inline-flex items-start gap-2 max-w-2xl px-3 py-2 rounded-xl bg-light-surface-container-low border border-light-outline-variant/40 text-light-on-surface-variant">
+                        <Ms name="undo" className="text-[14px] shrink-0 mt-0.5" />
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-body text-[12.5px] leading-snug text-light-on-surface-variant">{seg.message.content}</span>
+                          <span className="font-label text-[10.5px] text-light-outline tabular-nums">
+                            {formatTime(seg.message.createdAt)} · Workspace note
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+                if (seg.kind === "steps") {
+                  const attachesCard =
+                    !isRunning &&
+                    seg.lastActivityOnlyIndex >= 0 &&
+                    seg.lastActivityOnlyIndex === lastAssistantIndex &&
+                    messages[seg.lastActivityOnlyIndex]?.id === lastAssistantId;
+                  const busy =
+                    isRunning &&
+                    (seg.sourceIds.includes(streamingMessageId ?? "") ||
+                      seg.items.some((i) => i.kind === "tool" && (i.tool?.status === "running" || i.tool?.status === "pending")));
+                  return <StepsPanel key={seg.key} items={seg.items} busy={busy} trailing={attachesCard ? changesCard : undefined} />;
+                }
+                const m = seg.message;
                 const isLastAssistant = m.id === lastAssistantId;
                 return (
                   <MessageBubble
-                    key={m.id}
+                    key={seg.key}
                     message={m}
                     provider={provider}
                     streaming={streamingMessageId === m.id && isRunning}
-                    changesCard={isLastAssistant && idx === messages.length - 1 ? changesCard : undefined}
+                    hideActivity={seg.hideActivity}
+                    changesCard={isLastAssistant && !isRunning ? changesCard : undefined}
                   />
                 );
               })}

@@ -10,6 +10,7 @@ export function shouldForkImported(providerId: ProviderId, resumable: boolean): 
 function isUsableMessage(message: Message): boolean {
   const text = message.content?.trim();
   if (!text) return false;
+  if (message.role === "system") return true;
   if (message.role === "assistant" && /^(⚠|Error:|\[process exited)/i.test(text)) return false;
   return message.role === "user" || message.role === "assistant";
 }
@@ -25,7 +26,7 @@ export function buildContinuationPrompt(
   sourceName = "Google Antigravity",
 ): string | null {
   const usable = prior.filter(isUsableMessage);
-  const lines = usable.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.trim()}`);
+  const lines = usable.map((m) => `${m.role === "user" ? "User" : m.role === "system" ? "Trailmeet workspace note" : "Assistant"}: ${m.content.trim()}`);
   if (!lines.length) return null;
 
   const selected: string[] = [];
