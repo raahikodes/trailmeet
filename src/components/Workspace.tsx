@@ -41,7 +41,7 @@ function EmptyWorkspace({ provider, onSuggestion }: { provider: any; onSuggestio
           <p className="font-body text-body-sm text-light-on-surface-variant max-w-md text-pretty">
             {provider.installed
               ? "Runs your local CLI directly so authentication, rules, and session history stay native."
-              : `Install the ${provider.name} CLI, or set its executable path in Providers, then refresh detection.`}
+              : `Install the ${provider.name} CLI and sign in right here — or configure its executable path in Agent Providers.`}
           </p>
         </div>
 
@@ -63,11 +63,11 @@ function EmptyWorkspace({ provider, onSuggestion }: { provider: any; onSuggestio
         ) : (
           <button
             type="button"
-            onClick={() => useApp.getState().setView("providers")}
+            onClick={() => useApp.getState().openAgentSetup(provider.id)}
             className="inline-flex items-center gap-1.5 px-gutter-md py-gutter-sm rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container font-label text-label-lg"
           >
-            <Ms name="hub" className="text-[14px]" />
-            Open provider dashboard
+            <Ms name="download" className="text-[14px]" />
+            Install &amp; set up {provider.name}
           </button>
         )}
       </div>

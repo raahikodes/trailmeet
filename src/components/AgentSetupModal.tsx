@@ -67,8 +67,8 @@ export function AgentSetupModal() {
         const currentProviders = useApp.getState().providers;
         const candidates = safe.map((i) => currentProviders.find((p) => p.id === i.providerId)).filter(Boolean);
         setSelectedId((prev) => {
-          if (prev && ids.has(prev)) return prev;
           if (initial && ids.has(initial)) return initial;
+          if (prev && ids.has(prev)) return prev;
           return candidates.find((p) => p && !p.installed)?.id ?? candidates[0]?.id ?? safe[0]?.providerId ?? null;
         });
       })
@@ -222,7 +222,7 @@ export function AgentSetupModal() {
 
   const useAgent = () => {
     if (!selected || !selected.installed) return;
-    setActiveProvider(selected.id);
+    setActiveProvider(selected.id, { force: true });
     setView("workspace");
     close();
     pushToast(`${selected.name} is ready — starting a workspace with it.`, "success");

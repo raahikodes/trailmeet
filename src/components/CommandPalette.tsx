@@ -110,7 +110,7 @@ export function CommandPalette() {
       sub: p.installed ? `${p.executable}${p.version ? ` · v${p.version}` : ""} · ${p.tagline}` : "Not installed",
       icon: <ProviderLogo id={p.id} name={p.name} className="w-4 h-4" />,
       shortcut: i < 8 ? `⌘${i + 1}` : undefined,
-      run: () => { setOpen(false); setView("workspace"); setActiveProvider(p.id as ProviderId); },
+      run: () => { setOpen(false); setActiveProvider(p.id as ProviderId); },
     }));
 
     const projectList = projectHits ?? projects;

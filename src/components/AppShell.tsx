@@ -126,7 +126,6 @@ export default function AppShell() {
         const targetProvider = list[Number(e.key) - 1];
         if (targetProvider) {
           e.preventDefault();
-          state.setView("workspace");
           state.setActiveProvider(targetProvider.id);
         }
       }

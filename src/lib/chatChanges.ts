@@ -2,7 +2,7 @@ import type { DiffFile, Message } from "@/shared/types";
 
 /**
  * File-editing tools across providers: OpenCode (edit/write/apply_patch), Claude Code (Edit/Write/
- * MultiEdit/NotebookEdit), Codex (apply_patch/file_change), Aider, etc. Shell/read/search tools are
+ * MultiEdit/NotebookEdit), Codex (apply_patch/file_change), etc. Shell/read/search tools are
  * deliberately excluded so a chat that only ran commands or read files doesn't claim working-tree edits.
  */
 const EDIT_TOOL_PATTERN = /(edit|write|patch|apply|replace|create|delete|remove|rename|move|file[_-]?change|str_replace|notebook)/i;

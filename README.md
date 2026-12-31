@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Every local AI coding agent. One native desktop workspace.</strong><br />
-  Run <a href="#supported-agents">OpenCode, Codex, Claude Code, Antigravity, Gemini CLI, Aider and Cursor CLI</a> together — with their real auth, real history, real terminals, projects and Git.
+  Run <a href="#supported-agents">OpenCode, Codex, Claude Code, Antigravity, Gemini CLI and Cursor CLI</a> together — with their real auth, real history, real terminals, projects and Git.
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 
 **Trailmeet** is a free, open-source, local-first desktop workspace for developers who use multiple AI coding agent CLIs. Instead of juggling terminal tabs, separate chat apps and scattered provider histories, Trailmeet brings **local AI coding agents** into one native **macOS multi-agent workspace** — while keeping each CLI's own login, configuration, models and conversation history untouched.
 
-It is **not** another agent or model wrapper: Trailmeet drives the real `opencode`, `codex`, `agy`, `claude`, `gemini`, `aider` and `cursor-agent` binaries already installed on your machine. Your prompts run through the same CLIs and accounts you already pay for, and history import is **read-only**.
+It is **not** another agent or model wrapper: Trailmeet drives the real `opencode`, `codex`, `agy`, `claude`, `gemini` and `cursor-agent` binaries already installed on your machine. Your prompts run through the same CLIs and accounts you already pay for, and history import is **read-only**.
 
 ## Table of contents
 
@@ -107,7 +107,7 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 
 - **Use your own agents and accounts.** Trailmeet never resells tokens, proxies prompts or stores API keys. Each CLI keeps its native auth and configuration.
 - **One workspace for every CLI.** Switch between agents in one click; chat, terminal, projects and Git stay in the same window.
-- **Real history, not a mock.** Import historical conversations read-only from OpenCode (SQLite), Codex (JSONL/zstd rollouts), Antigravity, Claude Code, Gemini CLI and Aider.
+- **Real history, not a mock.** Import historical conversations read-only from OpenCode (SQLite), Codex (JSONL/zstd rollouts), Antigravity, Claude Code and Gemini CLI.
 - **Native real terminals.** Multi-PTY xterm.js panes with tabs and split view that launch a normal login shell in your home directory (`~`) with your own `~/.zshrc` prompt — plus optional "open terminal here" for any project, quick-run chips and a bottom command bar.
 - **A complete Git workflow.** VS Code-style Source Control with staging (including hunk-level), commits, branches, remote sync, stashes, history and side-by-side diff review.
 - **Local-first and open source.** No telemetry, no account, MIT licensed. Your conversations and code stay on your machine.
@@ -116,7 +116,7 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 
 ### Workspace & navigation
 
-- **Slim provider rail** (56px) with authentic OpenCode, Codex (OpenAI), Claude, Antigravity, Gemini, Aider and Cursor marks, raised active tile, running/not-installed indicators, tooltips, and a `+` button to set up a new agent.
+- **Slim provider rail** (56px) with authentic OpenCode, Codex (OpenAI), Claude, Antigravity, Gemini and Cursor marks, raised active tile, running/not-installed indicators, tooltips, and a `+` button to set up a new agent.
 - **Chat organisation:** rename any chat from its hover pencil, right-click menu or History card; use **Select** in Chat, Projects or History to multi-select chats, move them to another project (or No project) and delete them in bulk.
 - **In-app update alerts:** when a newer GitHub release is published, a banner shows the new version with **Download update** and **What's new** actions (dismissed per version).
 - **Compact 4-icon mode switcher** in the sidebar: **Chats**, **History**, **Projects**, **Agents** (Shell lives in the workspace header and `⌘``; terminal tabs are not part of the left switcher).
@@ -169,7 +169,6 @@ This downloads the latest DMG, verifies the app's code signature, installs **Tra
 | **Google Antigravity** | `agy` | ✅ CLI + IDE | ✅ CLI sessions only | ✅ curl / brew cask | conversation summaries + CLI/IDE transcripts |
 | **Claude Code** | `claude` | ✅ | ✅ | ✅ curl / npm | project JSONL transcripts |
 | **Gemini CLI** | `gemini` | ✅ | ✅ | ✅ npm | session JSON files |
-| **Aider** | `aider` | ✅ | — (read-only) | ✅ pip / uv | chat history markdown |
 | **Cursor CLI** | `cursor-agent` | — | ✅ | ✅ curl | no public history interface |
 | **Custom CLI** | your executable | — | — | register manually | prompt sent on stdin |
 
@@ -181,7 +180,7 @@ Open **Set up a new agent** from the `+` at the bottom of the model rail, the ti
 
 1. Choose an agent — see detected version, executable path, auth status and imported chat count.
 2. **Install CLI** — choose one of the hard-coded official install methods (install script, npm, Homebrew, pip/uv), preview or copy the command, and run it with live streamed output, Cancel support and a 10-minute timeout.
-3. **Sign in & verify** — launches the CLI's native sign-in command in a real Shell terminal tab (or interactive first-run for agents that sign in on launch) and explains environment-key setups such as Aider. Re-detection runs when the modal or window regains focus; you can Verify or start using the agent.
+3. **Sign in & verify** — launches the CLI's native sign-in command in a real Shell terminal tab (or interactive first-run for agents that sign in on launch) and explains environment-key setups. Re-detection runs when the modal or window regains focus; you can Verify or start using the agent.
 
 **Safety:** the renderer can only send a provider id and method id; every install command lives in `electron/lib/installer.ts`. Trailmeet never handles your credentials — sign-in happens inside the native CLI. Installer processes run in their own process group and are cancelled cleanly on Cancel or quit.
 
@@ -258,7 +257,7 @@ electron/
   preload.ts           contextBridge API (window.multiagent)
   lib/
     providers.ts       Provider registry, detection, capabilities, native CLI argv builders
-    history.ts         Read-only history adapters (OpenCode SQLite, Codex zstd, Antigravity, Claude, Gemini, Aider)
+    history.ts         Read-only history adapters (OpenCode SQLite, Codex zstd, Antigravity, Claude, Gemini)
     runner.ts          Streaming CLI execution manager: spawn, NDJSON parsing, tool events, cancel
     installer.ts       Hard-coded official install recipes + streamed spawn runner with cancel/timeout
     terminal.ts        Real PTY sessions (node-pty) + styled zsh prompt integration
@@ -323,7 +322,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 ## Known limitations
 
 - **Cursor CLI:** no public conversation history interface — live sessions/resume only.
-- **Aider:** non-interactive sessions cannot be resumed — history is read-only.
 - **Antigravity:** protobuf conversation DBs are never modified; import reads summaries + CLI and IDE transcript logs. Only conversations in the Antigravity CLI conversation store can be resumed natively with `agy --conversation <id>`. Imported Antigravity IDE sessions can't be resumed in place, so sending a message forks them into a **new Antigravity CLI session seeded with the conversation transcript as context** (trimmed to a safe budget); the original IDE history stays read-only. If the first forked run fails, the next attempt re-seeds the same context.
 - **Custom CLIs:** prompts are sent on stdin; history import is not available for custom commands.
 - **Token/context usage:** shown only when the connected CLI reports it.
@@ -341,7 +339,7 @@ No. Trailmeet is an independent Electron desktop workspace that runs those CLIs 
 No. Trailmeet has no telemetry or cloud service. Prompts, history and code stay local; the agent CLIs you run contact their own model providers according to their configuration.
 
 **Which local AI coding agents does Trailmeet support?**  
-OpenCode, OpenAI Codex CLI, Google Antigravity CLI (`agy`), Anthropic Claude Code, Google Gemini CLI, Aider, Cursor CLI and any custom CLI executable.
+OpenCode, OpenAI Codex CLI, Google Antigravity CLI (`agy`), Anthropic Claude Code, Google Gemini CLI, Cursor CLI and any custom CLI executable.
 
 **Can I use Trailmeet without Git?**  
 Yes. Projects can be regular folders; Git source control and diffs are optional and folder-aware UI adapts automatically.

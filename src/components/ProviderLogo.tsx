@@ -236,7 +236,7 @@ export function Ms({
 /**
  * Provider brand logos — authentic official marks:
  * OpenCode, Codex (OpenAI), Claude, Google Gemini, Cursor (Simple Icons / official brand assets),
- * Google Antigravity (official favicon mark) and Aider (official pixel wordmark).
+ * Google Antigravity (official favicon mark).
  */
 export function ProviderLogo({
   id,
@@ -298,17 +298,6 @@ export function ProviderLogo({
           transform="translate(1.2 1.2) scale(0.9)"
         />
       </svg>
-    );
-  }
-  if (id === "aider") {
-    return (
-      <img
-        src="./provider-logos/aider.png"
-        alt={name ?? "Aider"}
-        className={`${className} object-contain select-none`}
-        draggable={false}
-        aria-hidden="true"
-      />
     );
   }
   if (id === "cursor") {

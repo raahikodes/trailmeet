@@ -4,7 +4,6 @@ export type ProviderId =
   | "antigravity"
   | "claude"
   | "gemini"
-  | "aider"
   | "cursor"
   | "custom";
 

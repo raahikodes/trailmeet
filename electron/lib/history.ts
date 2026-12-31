@@ -784,70 +784,6 @@ async function readAntigravityMessages(nativeId: string): Promise<Message[]> {
   return parseAntigravityMessages(nativeId, text);
 }
 
-/* ---------------------------------- Aider --------------------------------- */
-
-function parseAiderMarkdown(md: string, origin: string, projectPath: string | null): Conversation[] {
-  const sections = md.split(/^# aider chat started at (.+)$/m).slice(1);
-  const out: Conversation[] = [];
-  for (let i = 0; i + 1 < sections.length; i += 2) {
-    const startedRaw = sections[i].trim();
-    const body = sections[i + 1] ?? "";
-    const created = Date.parse(startedRaw.replace(/(\d)(am|pm)/i, "$1 $2")) || Date.parse(startedRaw) || Date.now();
-    const parts = body.split(/^#### /m).slice(1);
-    const messages: Message[] = [];
-    let title = "";
-    let ts = created;
-    for (const part of parts) {
-      const nl = part.indexOf("\n");
-      const header = nl >= 0 ? part.slice(0, nl).trim() : part.trim();
-      const content = nl >= 0 ? part.slice(nl + 1).trim() : "";
-      const isUser = /^(user|you)>?/i.test(header) || /^user$/i.test(header);
-      if (!content) continue;
-      if (isUser) {
-        if (!title) title = content;
-        messages.push({ id: `aider-${origin}-${i}-${messages.length}`, role: "user", content, createdAt: ts });
-        ts += 1000;
-      } else {
-        messages.push({ id: `aider-${origin}-${i}-${messages.length}`, role: "assistant", content, createdAt: ts });
-        ts += 1000;
-      }
-    }
-    if (!messages.length) continue;
-    const firstUser = messages.find((m) => m.role === "user");
-    out.push({
-      id: `aider:${origin}-${i}`,
-      providerId: "aider",
-      nativeId: `${origin}-${i}`,
-      title: shortTitle(title, "Aider chat"),
-      projectPath,
-      directory: projectPath,
-      createdAt: created,
-      updatedAt: Math.max(created, ts),
-      model: null,
-      tokens: {},
-      messageCount: messages.length,
-      preview: shortTitle(messages.filter((m) => m.role === "assistant").pop()?.content || firstUser?.content || "", ""),
-      favorite: false,
-      archived: false,
-      resumable: false,
-      source: "imported",
-      raw: { historyFile: origin },
-    });
-  }
-  return out;
-}
-
-async function listAider(projects: { directory: string }[]): Promise<Conversation[]> {
-  const out: Conversation[] = [];
-  const homeMd = readText("~/.aider.chat.history.md");
-  if (homeMd) out.push(...parseAiderMarkdown(homeMd, "home", null));
-  for (const p of projects) {
-    const md = readText(path.join(p.directory, ".aider.chat.history.md"));
-    if (md) out.push(...parseAiderMarkdown(md, p.directory, p.directory));
-  }
-  return out.sort((a, b) => b.updatedAt - a.updatedAt);
-}
-
 /* --------------------------------- Facade --------------------------------- */
 
 export async function listConversations(
@@ -874,9 +810,6 @@ export async function listConversations(
         break;
       case "antigravity":
         data = await listAntigravity();
-        break;
-      case "aider":
-        data = await listAider(projects);
         break;
       case "cursor":
       case "custom":
@@ -917,37 +850,6 @@ export async function getMessages(
       case "antigravity":
         data = await readAntigravityMessages(nativeId);
         break;
-      case "aider": {
-        const idx = Number(nativeId.split("-").pop());
-        const origin = nativeId.replace(/-\d+$/, "");
-        const md = origin === "home" ? readText("~/.aider.chat.history.md") : readText(path.join(origin, ".aider.chat.history.md"));
-        if (md) {
-          const all = parseAiderMarkdown(md, origin, origin === "home" ? null : origin);
-          const conv = all.find((c) => Number(c.nativeId.split("-").pop()) === idx);
-          if (conv) {
-            // re-parse messages directly by re-running parser on matching section
-            const sections = md.split(/^# aider chat started at (.+)$/m).slice(1);
-            const body = sections[idx * 2 + 1] ?? "";
-            const parts = body.split(/^#### /m).slice(1);
-            data = parts
-              .map((part, j) => {
-                const nl = part.indexOf("\n");
-                const header = nl >= 0 ? part.slice(0, nl).trim() : "";
-                const content = nl >= 0 ? part.slice(nl + 1).trim() : "";
-                if (!content) return null;
-                const isUser = /^(user|you)>?/i.test(header) || /^user$/i.test(header);
-                return {
-                  id: `${nativeId}-${j}`,
-                  role: isUser ? ("user" as const) : ("assistant" as const),
-                  content,
-                  createdAt: conv.createdAt + j * 1000,
-                };
-              })
-              .filter(Boolean) as Message[];
-          }
-        }
-        break;
-      }
       default:
         data = [];
     }
