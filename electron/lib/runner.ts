@@ -58,7 +58,19 @@ export function cancelRun(runId: string): boolean {
   return true;
 }
 
+const CODEX_RESUME_ERROR_RE =
+  /thread\/resume|thread-resume|failed to read thread|thread-store|no rollout found for thread id|failed to load thread|\(code -3260\d\)/i;
+
 export function startRun(payload: StartRunPayload, emit: Emit): { runId: string } | { error: string } {
+  return startRunInternal(payload, emit);
+}
+
+function startRunInternal(
+  payload: StartRunPayload,
+  emit: Emit,
+  existingRunId?: string,
+  isRetry = false,
+): { runId: string } | { error: string } {
   const def = getDef(payload.providerId);
   if (def.id === "custom") {
     // resolved below via custom executable passed in options.cwd companion? handled by caller through options.extraContext
@@ -95,7 +107,7 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
   });
 
   const cwd = payload.options.cwd && expandHome(payload.options.cwd);
-  const runId = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const runId = existingRunId ?? `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 
   let child: ChildProcess;
   try {
@@ -123,6 +135,7 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
 
   let buffer = "";
   let stderrBuf = "";
+  let resumeErrorMessage: string | null = null;
   const isCodexNoise = (line: string) =>
     def.id === "codex" &&
     /^(Reading additional input from stdin|Close stdin to start the turn|WARNING: This thread is configured to ask a human for approval|`codex exec` runs non-interactively|To review requests yourself, run this turn from the TUI|To change the thread's saved reviewer, pass|To disable approval prompts for this and future turns, pass)/i.test(
@@ -289,7 +302,13 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
     }
     if (obj.type === "error" || obj.type === "turn.failed") {
       const message = obj.message ?? obj.error?.message ?? obj.error ?? "Provider reported an error";
-      send({ type: "error", text: typeof message === "string" ? message : JSON.stringify(message) });
+      const messageText = typeof message === "string" ? message : JSON.stringify(message);
+      if (!isRetry && def.id === "codex" && resumeSessionId && !sawAnyText && !accumulated && CODEX_RESUME_ERROR_RE.test(messageText)) {
+        // Held until close decides whether to continue in a fresh Codex session.
+        resumeErrorMessage = messageText;
+        return;
+      }
+      send({ type: "error", text: messageText });
       return;
     }
 
@@ -465,10 +484,40 @@ export function startRun(payload: StartRunPayload, emit: Emit): { runId: string 
 
   child.on("close", (code) => {
     if (buffer.trim()) processLine(buffer);
+    const resumeFailed =
+      !isRetry &&
+      def.id === "codex" &&
+      Boolean(resumeSessionId) &&
+      !sawAnyText &&
+      !accumulated &&
+      !run.cancelled &&
+      code !== 0 &&
+      (Boolean(resumeErrorMessage) || CODEX_RESUME_ERROR_RE.test(stderrBuf));
+    if (resumeFailed && payload.options.fallbackPrompt) {
+      // Codex's resume failed because the stored thread/context is missing or corrupt.
+      // Continue the turn in a fresh Codex session with the prior transcript as context.
+      send({
+        type: "stderr",
+        text: "Previous Codex session could not be resumed — continuing in a fresh session with conversation context.",
+      });
+      const retryPayload: StartRunPayload = {
+        providerId: def.id,
+        prompt: payload.options.fallbackPrompt,
+        options: { ...payload.options, resumeSessionId: undefined, fallbackPrompt: undefined },
+        executable: payload.executable,
+      };
+      const retry = startRunInternal(retryPayload, emit, runId, true);
+      if ("error" in retry) {
+        activeRuns.delete(runId);
+        send({ type: "error", text: resumeErrorMessage ?? retry.error });
+        send({ type: "exit", code: code ?? 1 });
+      }
+      return;
+    }
     activeRuns.delete(runId);
     if (!resultEmitted) {
       if (!sawAnyText && !accumulated) {
-        const fallback = stderrBuf
+        const fallback = resumeErrorMessage ?? stderrBuf
           .trim()
           .split(/\r?\n/)
           .filter((line) => line.trim() && !isCodexNoise(line))

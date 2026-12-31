@@ -18,7 +18,12 @@ function isUsableMessage(message: Message): boolean {
  * Builds a prompt that carries prior conversation context into a brand-new CLI session.
  * Keeps the most recent messages that fit within maxChars so huge histories still work.
  */
-export function buildContinuationPrompt(prior: Message[], latest: string, maxChars = 160_000): string | null {
+export function buildContinuationPrompt(
+  prior: Message[],
+  latest: string,
+  maxChars = 160_000,
+  sourceName = "Google Antigravity",
+): string | null {
   const usable = prior.filter(isUsableMessage);
   const lines = usable.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.trim()}`);
   if (!lines.length) return null;
@@ -42,7 +47,7 @@ export function buildContinuationPrompt(prior: Message[], latest: string, maxCha
   const transcript = `${omitted ? "[Earlier conversation was trimmed for length.]\n\n" : ""}${selected.join("\n\n")}`;
 
   return [
-    "You are continuing a previous conversation imported from Google Antigravity.",
+    `You are continuing a previous conversation with ${sourceName}.`,
     "Use the earlier conversation below as context and continue naturally from the user's latest message.",
     "Do not repeat or summarize the transcript unless the user asks.",
     "",
