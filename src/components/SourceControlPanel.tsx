@@ -32,21 +32,6 @@ interface Props {
   refreshGit: () => Promise<void>;
 }
 
-const sectionBadge = (tone: "warn" | "ok" | "err" | "muted" | "info") => {
-  switch (tone) {
-    case "warn":
-      return "bg-warning-container text-on-warning-container";
-    case "ok":
-      return "bg-success-container text-on-success-container";
-    case "err":
-      return "bg-light-error-container text-light-on-error-container";
-    case "info":
-      return "bg-light-secondary-container text-light-on-secondary-container";
-    default:
-      return "bg-light-surface-container text-light-on-surface-variant";
-  }
-};
-
 export function SourceControlPanel({ directory, project, projects, git, gitError, refreshing, refreshGit }: Props) {
   const pushToast = useApp((s) => s.pushToast);
   const openGitDiff = useApp((s) => s.openGitDiff);
@@ -517,11 +502,17 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
   if (git && !git.isRepo) {
     return (
       <div className="flex-1 flex flex-col min-h-0">
-        <div className="px-3 pt-2.5 pb-2 border-b border-light-outline-variant flex items-center justify-between gap-2 shrink-0">
-          <span className="font-label text-[11px] uppercase tracking-[0.08em] text-light-on-surface">Source Control</span>
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-[10.5px] shrink-0">
-            <Ms name="folder" className="text-[11px]" /> Folder
-          </span>
+        <div className="px-3 pt-3">
+          <div className="rounded-xl border border-light-outline-variant/40 bg-light-surface-container-low/60 px-3 py-2.5 flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-light-surface-container text-brand shrink-0">
+              <Ms name="folder" className="text-[16px]" />
+            </span>
+            <span className="flex-1 min-w-0 flex flex-col">
+              <span className="font-label text-[13px] font-semibold text-light-on-surface truncate leading-tight">{project?.name || shortPath(directory)}</span>
+              <span className="font-mono text-[10px] text-light-on-surface-variant truncate leading-tight">{shortPath(directory)}</span>
+            </span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-[10px] shrink-0">Folder</span>
+          </div>
         </div>
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
           <div className="w-11 h-11 rounded-xl bg-light-surface-container flex items-center justify-center">
@@ -558,30 +549,23 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
   }
 
   const state = git as GitState;
-  const headerBusy = (labels: string[]) => busy !== null && labels.includes(busy);
-  const syncSpinning = busy === "sync" || busy === "fetch" || busy === "pull" || busy === "push";
 
   const renderSectionHeader = (
     id: string,
     title: string,
     count: number | null,
     tone: "warn" | "ok" | "err" | "muted" | "info",
-    opts: { uppercase?: boolean; actions?: React.ReactNode } = {},
+    opts: { actions?: React.ReactNode } = {},
   ) => {
-    const open = openSections[id] !== false && openSections[id] === true;
+    const open = openSections[id] === true;
+    const badgeCls = tone === "err" ? "bg-light-error-container text-light-on-error-container" : "bg-light-surface-container text-light-on-surface-variant";
     return (
-      <div
-        className={`mx-1.5 my-0.5 flex items-center gap-1 pr-1 rounded-md border transition-colors ${
-          open
-            ? "border-light-outline-variant/60 bg-light-surface-container-low/80"
-            : "border-light-outline-variant/30 bg-light-surface-container-low/40"
-        } hover:bg-light-surface-container-low`}
-      >
-        <button type="button" onClick={() => toggleSection(id)} className="flex-1 min-w-0 flex items-center gap-1 pl-2.5 pr-1 py-1.5 text-left" aria-expanded={open}>
+      <div className="flex items-center gap-1 pr-1.5 rounded-lg transition-colors hover:bg-light-surface-container-low/70">
+        <button type="button" onClick={() => toggleSection(id)} className="flex-1 min-w-0 flex items-center gap-1 pl-2 pr-1 py-1.5 text-left" aria-expanded={open}>
           <Ms name={open ? "expand_more" : "chevron_right"} className={`text-[14px] shrink-0 ${open ? "text-light-on-surface" : "text-light-on-surface-variant"}`} />
-          <span className={`font-label font-semibold text-light-on-surface truncate ${opts.uppercase ? "text-[10.5px] uppercase tracking-[0.07em]" : "text-[12.5px]"}`}>{title}</span>
+          <span className="font-label font-semibold text-[10.5px] uppercase tracking-[0.08em] text-light-on-surface truncate">{title}</span>
           {count !== null && (
-            <span className={`ml-0.5 font-mono text-[10.5px] leading-4 px-1.5 rounded-full tabular-nums ${sectionBadge(tone)}`}>{count}</span>
+            <span className={`ml-0.5 font-mono text-[10px] leading-4 px-1.5 rounded-full tabular-nums ${badgeCls}`}>{count}</span>
           )}
         </button>
         {opts.actions && <div className="flex items-center gap-0.5 shrink-0">{opts.actions}</div>}
@@ -624,7 +608,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
                 <button
                   type="button"
                   onClick={() => toggleDir(dirKey)}
-                  className="mx-1.5 my-0.5 flex items-center gap-1 rounded-md border border-light-outline-variant/30 bg-light-surface-container-low/50 px-2 py-1 text-left text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors"
+                  className="mx-1.5 my-0.5 flex items-center gap-1 rounded-md px-2 py-1 text-left text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors"
                   title={group.dir}
                 >
                   <Ms name={dirCollapsed ? "chevron_right" : "expand_more"} className="text-[12px] shrink-0" />
@@ -728,7 +712,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
 
   const renderCommitMiniList = (list: GitCommit[], emptyLabel: string) =>
     list.length === 0 ? (
-      <p className="px-3 pb-2 pt-0.5 font-body text-[12px] text-light-on-surface-variant">{emptyLabel}</p>
+      <p className="pl-8 pr-3 pb-2 pt-0.5 font-body text-[12px] text-light-on-surface-variant">{emptyLabel}</p>
     ) : (
       <div className="flex flex-col pb-1">
         {list.map((c) => (
@@ -755,339 +739,335 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
     <div className="flex-1 flex flex-col min-h-0 relative">
       {/* Top scroll area */}
       <div className="flex-1 overflow-y-auto min-h-0 pb-2">
-        {/* Header */}
-        <div className="px-3 pt-2.5 pb-1.5 flex items-center justify-between gap-1">
-          <span className="font-label text-[11px] uppercase tracking-[0.08em] text-light-on-surface">Source Control</span>
-          <div className="relative flex items-center gap-0.5">
-            {iconAction("refresh", "Refresh repository status", refreshEverything, { spinning: busy === "refresh" || refreshing, disabled: busy !== null && busy !== "refresh" })}
-            {iconAction("cloud_download", "Fetch remote changes", fetchRemote, { disabled: busy !== null, spinning: busy === "fetch" })}
-            {iconAction("pull", "Pull changes", pullRemote, { disabled: busy !== null, spinning: busy === "pull" })}
-            {iconAction("push", "Push commits", pushRemote, { disabled: busy !== null, spinning: busy === "push" })}
-            {iconAction("sync_alt", "Synchronize changes (fetch, pull, push)", syncRemote, { disabled: busy !== null, spinning: busy === "sync" })}
+        {/* Repository card: selector, branch and sync actions */}
+        <div className="px-3 pt-3">
+          <div
+            className={`rounded-xl border transition-colors duration-state-change ease-state-change ${
+              repoMenuOpen
+                ? "border-light-primary/50 bg-light-surface-container-low ring-1 ring-light-primary/15"
+                : "border-light-outline-variant/40 bg-light-surface-container-low/60"
+            }`}
+          >
             <div className="relative">
               <button
                 type="button"
-                title="More Actions"
-                aria-label="More Actions"
-                aria-expanded={moreMenuOpen}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setMoreMenuOpen((v) => !v);
+                  setRepoMenuOpen((v) => !v);
                   setBranchMenuOpen(false);
                   setCommitMenuOpen(false);
+                  setMoreMenuOpen(false);
                 }}
-                className="inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors"
+                aria-haspopup="menu"
+                aria-expanded={repoMenuOpen}
+                title={`${state.repoName || project?.name || "repository"} — ${shortPath(state.repoRoot || directory)}`}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-light-surface-container-low/70 transition-colors"
               >
-                <Ms name="more_horiz" className="text-[15px]" />
+                <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-light-surface-container text-brand shrink-0">
+                  <Ms name="folder_git" className="text-[16px]" />
+                </span>
+                <span className="flex-1 min-w-0 flex flex-col">
+                  <span className="font-label text-[13px] font-semibold text-light-on-surface truncate leading-tight">
+                    {state.repoName || project?.name || "repository"}
+                  </span>
+                  <span className="font-mono text-[10px] text-light-on-surface-variant truncate leading-tight">
+                    {shortPath(state.repoRoot || directory)}
+                  </span>
+                </span>
+                {state.operation && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-[10px] shrink-0">{state.operation}</span>
+                )}
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-[10px] shrink-0">Git</span>
+                <Ms name="expand_more" className={`text-[15px] shrink-0 transition-transform ${repoMenuOpen ? "rotate-180 text-light-on-surface" : "text-light-on-surface-variant"}`} />
               </button>
-              {moreMenuOpen && (
-                <div className="absolute right-0 top-6 z-50 w-52 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1" onClick={(e) => e.stopPropagation()}>
-                  {[
-                    { label: "Pull", icon: "pull", run: pullRemote, disabled: busy !== null },
-                    { label: "Push", icon: "push", run: pushRemote, disabled: busy !== null },
-                    { label: "Fetch", icon: "cloud_download", run: fetchRemote, disabled: busy !== null },
-                    { label: "Sync", icon: "sync_alt", run: syncRemote, disabled: busy !== null },
-                  ].map((it) => (
-                    <button key={it.label} type="button" disabled={it.disabled} onClick={() => { setMoreMenuOpen(false); it.run(); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
-                      <Ms name={it.icon} className="text-[14px] text-light-on-surface-variant" /> {it.label}
+              {repoMenuOpen && (
+                <div className="absolute left-2 right-2 top-full z-50 -mt-0.5 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1 max-h-72 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                  <div className="px-3 py-1 font-label text-[10px] uppercase tracking-[0.08em] text-light-on-surface-variant">Repositories</div>
+                  {projects.length === 0 && (
+                    <div className="px-3 py-1.5 font-body text-[12px] text-light-on-surface-variant">No projects registered yet.</div>
+                  )}
+                  {projects.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setRepoMenuOpen(false);
+                        setActiveProject(p.id);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-light-surface-container-low"
+                    >
+                      <Ms name={p.id === project?.id ? "check" : "folder"} className={`text-[13px] shrink-0 ${p.id === project?.id ? "text-brand" : "text-light-on-surface-variant"}`} />
+                      <span className="flex flex-col min-w-0">
+                        <span className="font-body text-[13px] text-light-on-surface truncate">{p.name}</span>
+                        <span className="font-mono text-[10px] text-light-on-surface-variant truncate">{shortPath(p.directory)}</span>
+                      </span>
                     </button>
                   ))}
-                  <div className="h-px bg-light-outline-variant my-1" />
-                  <button type="button" disabled={!unstaged.length || busy !== null} onClick={() => { setMoreMenuOpen(false); stageFiles([]); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
-                    <Ms name="done_all" className="text-[14px] text-light-on-surface-variant" /> Stage All Changes
-                  </button>
-                  <button type="button" disabled={!staged.length || busy !== null} onClick={() => { setMoreMenuOpen(false); unstageFiles([]); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
-                    <Ms name="remove_done" className="text-[14px] text-light-on-surface-variant" /> Unstage All Changes
-                  </button>
-                  <button type="button" disabled={!totalChanges || busy !== null} onClick={() => { setMoreMenuOpen(false); discardAll(); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-error hover:bg-light-error-container/50 disabled:opacity-40">
-                    <Ms name="delete_sweep" className="text-[14px]" /> Discard All Changes
-                  </button>
-                  <div className="h-px bg-light-outline-variant my-1" />
-                  <button type="button" disabled={busy !== null} onClick={() => { setMoreMenuOpen(false); setStashForm({ open: true, message: "" }); setOpenSections((p) => ({ ...p, stashes: true })); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
-                    <Ms name="archive" className="text-[14px] text-light-on-surface-variant" /> Stash Changes…
-                  </button>
-                  <button type="button" onClick={() => { setMoreMenuOpen(false); setBranchDialog({ mode: "create", value: "" }); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                    <Ms name="add" className="text-[14px] text-light-on-surface-variant" /> Create Branch…
-                  </button>
-                  <div className="h-px bg-light-outline-variant my-1" />
-                  <button type="button" onClick={() => { setMoreMenuOpen(false); bridge().shell.openPath(directory); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                    <Ms name="folder_open" className="text-[14px] text-light-on-surface-variant" /> Open Repository Folder
-                  </button>
-                  <button type="button" onClick={() => { setMoreMenuOpen(false); bridge().clipboard.write(directory); pushToast("Copied repository path", "info"); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                    <Ms name="content_copy" className="text-[14px] text-light-on-surface-variant" /> Copy Repository Path
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Workspace / repository directory selector — styled as an obvious button */}
-        <div className="px-3 pb-1.5 relative">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setRepoMenuOpen((v) => !v);
-              setBranchMenuOpen(false);
-              setCommitMenuOpen(false);
-              setMoreMenuOpen(false);
-            }}
-            aria-haspopup="menu"
-            aria-expanded={repoMenuOpen}
-            title={`${state.repoName || project?.name || "repository"} — ${shortPath(state.repoRoot || directory)}`}
-            className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg border transition-colors duration-state-change ease-state-change text-left ${
-              repoMenuOpen
-                ? "border-light-primary/50 bg-light-surface-container-low ring-1 ring-light-primary/15"
-                : "border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-low shadow-sm"
-            }`}
-          >
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-light-surface-container text-brand shrink-0">
-              <Ms name="folder_git" className="text-[15px]" />
-            </span>
-            <span className="flex-1 min-w-0 flex flex-col">
-              <span className="font-label text-[13px] font-semibold text-light-on-surface truncate leading-tight">
-                {state.repoName || project?.name || "repository"}
-              </span>
-              <span className="font-mono text-[10px] text-light-on-surface-variant truncate leading-tight">
-                {shortPath(state.repoRoot || directory)}
-              </span>
-            </span>
-            {state.operation && (
-              <span className="px-1.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-[10px] shrink-0">{state.operation}</span>
-            )}
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-[10.5px] shrink-0">Git</span>
-            <Ms name="expand_more" className={`text-[15px] shrink-0 transition-transform ${repoMenuOpen ? "rotate-180 text-light-on-surface" : "text-light-on-surface-variant"}`} />
-          </button>
-          {repoMenuOpen && (
-            <div className="absolute left-3 right-3 top-full z-50 mt-1 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1 max-h-72 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-              <div className="px-3 py-1 font-label text-[10px] uppercase tracking-wide text-light-on-surface-variant">Repositories</div>
-              {projects.length === 0 && (
-                <div className="px-3 py-1.5 font-body text-[12px] text-light-on-surface-variant">No projects registered yet.</div>
-              )}
-              {projects.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => {
-                    setRepoMenuOpen(false);
-                    setActiveProject(p.id);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-light-surface-container-low"
-                >
-                  <Ms name={p.id === project?.id ? "check" : "folder"} className={`text-[13px] shrink-0 ${p.id === project?.id ? "text-brand" : "text-light-on-surface-variant"}`} />
-                  <span className="flex flex-col min-w-0">
-                    <span className="font-body text-[13px] text-light-on-surface truncate">{p.name}</span>
-                    <span className="font-mono text-[10px] text-light-on-surface-variant truncate">{shortPath(p.directory)}</span>
-                  </span>
-                </button>
-              ))}
-              <div className="my-1 h-px bg-light-outline-variant/60" />
-              <button
-                type="button"
-                onClick={() => {
-                  setRepoMenuOpen(false);
-                  setView("projects");
-                }}
-                className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[12.5px] text-light-on-surface hover:bg-light-surface-container-low"
-              >
-                <Ms name="folder_open" className="text-[14px] text-light-on-surface-variant" /> Manage projects
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Current branch row */}
-        <div className="px-3 pb-2 relative">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-body text-[12.5px] text-light-on-surface-variant shrink-0">Current branch</span>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setBranchMenuOpen((v) => !v);
-                setCommitMenuOpen(false);
-                setRepoMenuOpen(false);
-              }}
-              disabled={!isRepo}
-              aria-label="Switch branch"
-              title={git?.upstream ? `${branchName} → ${git.upstream} (${git.ahead} ahead, ${git.behind} behind)` : "Switch or create a branch"}
-              className="inline-flex items-center gap-1 min-w-0 px-1.5 py-0.5 -mr-1 rounded text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-50"
-            >
-              <Ms name="fork_right" className="text-[14px] text-brand shrink-0" />
-              <span className="font-body text-[13px] truncate max-w-[150px]">
-                {branchName || "no branch"}
-                {git?.detached ? " (detached)" : ""}
-              </span>
-              <Ms name="expand_more" className="text-[13px] text-light-on-surface-variant shrink-0" />
-            </button>
-          </div>
-          {branchMenuOpen && (
-            <div
-              className="absolute right-2 top-7 z-50 w-64 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1 max-h-80 overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-3 py-1 font-label text-[10px] uppercase tracking-wide text-light-on-surface-variant">Switch branch</div>
-              {localBranches.length === 0 && <div className="px-3 py-1.5 font-body text-[12px] text-light-on-surface-variant">No local branches yet.</div>}
-              {localBranches.map((b) => (
-                <div key={b.name} className="group flex items-center hover:bg-light-surface-container-low">
+                  <div className="my-1 h-px bg-light-outline-variant/60" />
                   <button
                     type="button"
-                    disabled={b.current || busy !== null}
-                    onClick={() => switchToBranch(b.name)}
-                    title={b.subject || b.name}
-                    className="flex-1 min-w-0 flex items-center gap-2 px-3 py-1.5 text-left disabled:cursor-default"
+                    onClick={() => {
+                      setRepoMenuOpen(false);
+                      setView("projects");
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[12.5px] text-light-on-surface hover:bg-light-surface-container-low"
                   >
-                    <Ms name={b.current ? "check" : "fork_right"} className={`text-[13px] shrink-0 ${b.current ? "text-brand" : "text-light-on-surface-variant"}`} />
-                    <span className="font-body text-[13px] text-light-on-surface truncate flex-1">{b.name}</span>
-                    {(b.ahead > 0 || b.behind > 0) && (
-                      <span className="font-mono text-[10px] text-light-on-surface-variant shrink-0">
-                        {b.ahead > 0 ? `↑${b.ahead}` : ""}
-                        {b.behind > 0 ? ` ↓${b.behind}` : ""}
-                      </span>
-                    )}
+                    <Ms name="folder_open" className="text-[14px] text-light-on-surface-variant" /> Manage projects
                   </button>
-                  {!b.current && (
-                    <button
-                      type="button"
-                      title={`Delete branch ${b.name}`}
-                      onClick={() => deleteBranchFlow(b.name)}
-                      className="hidden group-hover:inline-flex items-center justify-center w-6 h-6 mr-1 rounded text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container"
-                    >
-                      <Ms name="delete" className="text-[13px]" />
-                    </button>
-                  )}
                 </div>
-              ))}
-              {remoteBranches.length > 0 && (
-                <>
-                  <div className="px-3 pt-1.5 pb-1 font-label text-[10px] uppercase tracking-wide text-light-on-surface-variant border-t border-light-outline-variant mt-1">Remote branches</div>
-                  {remoteBranches.slice(0, 30).map((b) => (
-                    <button
-                      key={b.name}
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => switchToBranch(b.name)}
-                      title={`Checkout ${b.name}`}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-light-surface-container-low disabled:opacity-50"
-                    >
-                      <Ms name="cloud" className="text-[13px] text-light-on-surface-variant shrink-0" />
-                      <span className="font-body text-[13px] text-light-on-surface truncate flex-1">{b.name}</span>
-                    </button>
-                  ))}
-                </>
-              )}
-              <div className="h-px bg-light-outline-variant my-1" />
-              <button type="button" onClick={() => { setBranchMenuOpen(false); setBranchDialog({ mode: "create", value: "" }); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                <Ms name="add" className="text-[14px] text-light-on-surface-variant" /> Create new branch…
-              </button>
-              {!git?.detached && branchName && (
-                <button type="button" onClick={() => { setBranchMenuOpen(false); setBranchDialog({ mode: "rename", from: branchName, value: branchName }); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                  <Ms name="edit" className="text-[14px] text-light-on-surface-variant" /> Rename current branch…
-                </button>
-              )}
-              {!git?.detached && branchName && (
-                <button type="button" onClick={() => { setBranchMenuOpen(false); deleteBranchFlow(branchName); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-error hover:bg-light-error-container/50">
-                  <Ms name="delete" className="text-[14px]" /> Delete current branch…
-                </button>
               )}
             </div>
-          )}
+
+            <div className="flex items-center justify-between gap-2 px-2 pb-2 min-w-0">
+              <div className="relative min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBranchMenuOpen((v) => !v);
+                    setCommitMenuOpen(false);
+                    setRepoMenuOpen(false);
+                    setMoreMenuOpen(false);
+                  }}
+                  disabled={!isRepo}
+                  aria-label="Switch branch"
+                  title={git?.upstream ? `${branchName} → ${git.upstream} (${git.ahead} ahead, ${git.behind} behind)` : "Switch or create a branch"}
+                  className="max-w-full inline-flex items-center gap-1 min-w-0 px-1.5 py-1 rounded-md text-light-on-surface hover:bg-light-surface-container transition-colors disabled:opacity-50"
+                >
+                  <Ms name="fork_right" className="text-[14px] text-light-on-surface-variant shrink-0" />
+                  <span className="font-body text-[12.5px] truncate max-w-[104px]">
+                    {branchName || "no branch"}
+                    {git?.detached ? " (detached)" : ""}
+                  </span>
+                  <Ms name="expand_more" className="text-[13px] text-light-on-surface-variant shrink-0" />
+                </button>
+                {branchMenuOpen && (
+                  <div
+                    className="absolute left-0 top-full z-50 mt-1 w-64 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1 max-h-80 overflow-y-auto"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="px-3 py-1 font-label text-[10px] uppercase tracking-[0.08em] text-light-on-surface-variant">Switch branch</div>
+                    {localBranches.length === 0 && <div className="px-3 py-1.5 font-body text-[12px] text-light-on-surface-variant">No local branches yet.</div>}
+                    {localBranches.map((b) => (
+                      <div key={b.name} className="group flex items-center hover:bg-light-surface-container-low">
+                        <button
+                          type="button"
+                          disabled={b.current || busy !== null}
+                          onClick={() => switchToBranch(b.name)}
+                          title={b.subject || b.name}
+                          className="flex-1 min-w-0 flex items-center gap-2 px-3 py-1.5 text-left disabled:cursor-default"
+                        >
+                          <Ms name={b.current ? "check" : "fork_right"} className={`text-[13px] shrink-0 ${b.current ? "text-brand" : "text-light-on-surface-variant"}`} />
+                          <span className="font-body text-[13px] text-light-on-surface truncate flex-1">{b.name}</span>
+                          {(b.ahead > 0 || b.behind > 0) && (
+                            <span className="font-mono text-[10px] text-light-on-surface-variant shrink-0">
+                              {b.ahead > 0 ? `↑${b.ahead}` : ""}
+                              {b.behind > 0 ? ` ↓${b.behind}` : ""}
+                            </span>
+                          )}
+                        </button>
+                        {!b.current && (
+                          <button
+                            type="button"
+                            title={`Delete branch ${b.name}`}
+                            onClick={() => deleteBranchFlow(b.name)}
+                            className="hidden group-hover:inline-flex items-center justify-center w-6 h-6 mr-1 rounded text-light-on-surface-variant hover:text-light-error hover:bg-light-error-container"
+                          >
+                            <Ms name="delete" className="text-[13px]" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {remoteBranches.length > 0 && (
+                      <>
+                        <div className="px-3 pt-1.5 pb-1 font-label text-[10px] uppercase tracking-[0.08em] text-light-on-surface-variant border-t border-light-outline-variant mt-1">Remote branches</div>
+                        {remoteBranches.slice(0, 30).map((b) => (
+                          <button
+                            key={b.name}
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => switchToBranch(b.name)}
+                            title={`Checkout ${b.name}`}
+                            className="w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-light-surface-container-low disabled:opacity-50"
+                          >
+                            <Ms name="cloud" className="text-[13px] text-light-on-surface-variant shrink-0" />
+                            <span className="font-body text-[13px] text-light-on-surface truncate flex-1">{b.name}</span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    <div className="h-px bg-light-outline-variant my-1" />
+                    <button type="button" onClick={() => { setBranchMenuOpen(false); setBranchDialog({ mode: "create", value: "" }); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                      <Ms name="add" className="text-[14px] text-light-on-surface-variant" /> Create new branch…
+                    </button>
+                    {!git?.detached && branchName && (
+                      <button type="button" onClick={() => { setBranchMenuOpen(false); setBranchDialog({ mode: "rename", from: branchName, value: branchName }); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                        <Ms name="edit" className="text-[14px] text-light-on-surface-variant" /> Rename current branch…
+                      </button>
+                    )}
+                    {!git?.detached && branchName && (
+                      <button type="button" onClick={() => { setBranchMenuOpen(false); deleteBranchFlow(branchName); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-error hover:bg-light-error-container/50">
+                        <Ms name="delete" className="text-[14px]" /> Delete current branch…
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="relative flex items-center gap-0.5 shrink-0">
+                {iconAction("refresh", "Refresh repository status", refreshEverything, { spinning: busy === "refresh" || refreshing, disabled: busy !== null && busy !== "refresh" })}
+                {iconAction("cloud_download", "Fetch remote changes", fetchRemote, { disabled: busy !== null, spinning: busy === "fetch" })}
+                {iconAction("pull", "Pull changes", pullRemote, { disabled: busy !== null, spinning: busy === "pull" })}
+                {iconAction("push", "Push commits", pushRemote, { disabled: busy !== null, spinning: busy === "push" })}
+                {iconAction("sync_alt", "Synchronize changes (fetch, pull, push)", syncRemote, { disabled: busy !== null, spinning: busy === "sync" })}
+                <div className="relative">
+                  <button
+                    type="button"
+                    title="More Actions"
+                    aria-label="More Actions"
+                    aria-expanded={moreMenuOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMoreMenuOpen((v) => !v);
+                      setBranchMenuOpen(false);
+                      setCommitMenuOpen(false);
+                    }}
+                    className="inline-flex items-center justify-center w-5 h-5 rounded text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors"
+                  >
+                    <Ms name="more_horiz" className="text-[15px]" />
+                  </button>
+                  {moreMenuOpen && (
+                    <div className="absolute right-0 top-6 z-50 w-52 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" disabled={!unstaged.length || busy !== null} onClick={() => { setMoreMenuOpen(false); stageFiles([]); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
+                        <Ms name="done_all" className="text-[14px] text-light-on-surface-variant" /> Stage All Changes
+                      </button>
+                      <button type="button" disabled={!staged.length || busy !== null} onClick={() => { setMoreMenuOpen(false); unstageFiles([]); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
+                        <Ms name="remove_done" className="text-[14px] text-light-on-surface-variant" /> Unstage All Changes
+                      </button>
+                      <button type="button" disabled={!totalChanges || busy !== null} onClick={() => { setMoreMenuOpen(false); discardAll(); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-error hover:bg-light-error-container/50 disabled:opacity-40">
+                        <Ms name="delete_sweep" className="text-[14px]" /> Discard All Changes
+                      </button>
+                      <div className="h-px bg-light-outline-variant my-1" />
+                      <button type="button" disabled={busy !== null} onClick={() => { setMoreMenuOpen(false); setStashForm({ open: true, message: "" }); setOpenSections((p) => ({ ...p, stashes: true })); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
+                        <Ms name="archive" className="text-[14px] text-light-on-surface-variant" /> Stash Changes…
+                      </button>
+                      <button type="button" onClick={() => { setMoreMenuOpen(false); setBranchDialog({ mode: "create", value: "" }); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                        <Ms name="add" className="text-[14px] text-light-on-surface-variant" /> Create Branch…
+                      </button>
+                      <div className="h-px bg-light-outline-variant my-1" />
+                      <button type="button" onClick={() => { setMoreMenuOpen(false); bridge().shell.openPath(directory); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                        <Ms name="folder_open" className="text-[14px] text-light-on-surface-variant" /> Open Repository Folder
+                      </button>
+                      <button type="button" onClick={() => { setMoreMenuOpen(false); bridge().clipboard.write(directory); pushToast("Copied repository path", "info"); }} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                        <Ms name="content_copy" className="text-[14px] text-light-on-surface-variant" /> Copy Repository Path
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="mx-3 h-px bg-light-outline-variant" />
-
-        {/* Commit section */}
-        <div className="px-3 pt-3 pb-3 flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <label htmlFor="sc-commit-message" className="font-label text-[10.5px] uppercase tracking-[0.08em] text-light-on-surface-variant">
-              Commit Message
-            </label>
-            <button
-              type="button"
-              title="Generate commit message from staged changes"
-              aria-label="Generate commit message"
-              disabled={generating || busy !== null || staged.length === 0}
-              onClick={generateMessage}
-              className="inline-flex items-center gap-1 px-1 py-0.5 rounded text-[11px] font-label text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40"
-            >
-              <Ms name={generating ? "progress_activity" : "auto_awesome"} className={`text-[13px] ${generating ? "animate-spin" : ""}`} />
-              Generate
-            </button>
-          </div>
-          <textarea
-            id="sc-commit-message"
-            ref={textareaRef}
-            rows={2}
-            value={draft}
-            onChange={(e) => setGitDraft(directory, e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                e.preventDefault();
-                doCommit("commit");
-              }
-            }}
-            placeholder="Describe your changes..."
-            aria-label="Commit message"
-            spellCheck={false}
-            className="w-full resize-none rounded-md border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-2 font-body text-[13px] leading-[18px] text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand/30"
-          />
-          <div className="relative flex items-stretch rounded-md overflow-visible">
-            <button
-              type="button"
-              id="sc-commit-button"
-              disabled={committing || (!staged.length && !unstaged.length && !conflicts.length)}
-              onClick={() => doCommit("commit")}
-              title="Commit staged changes (⌘⏎)"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-l-md bg-brand text-white hover:opacity-90 disabled:opacity-45 font-label text-[13px] transition-opacity"
-            >
-              <Ms name={committing ? "progress_activity" : "check"} className={`text-[15px] ${committing ? "animate-spin" : ""}`} />
-              Commit
-            </button>
-            <button
-              type="button"
-              title="Commit options"
-              aria-label="Commit options"
-              aria-expanded={commitMenuOpen}
-              onClick={(e) => {
-                e.stopPropagation();
-                setCommitMenuOpen((v) => !v);
-                setBranchMenuOpen(false);
-                setRepoMenuOpen(false);
+        {/* Commit card */}
+        <div className="px-3 pt-3">
+          <div className="rounded-xl border border-light-outline-variant/40 bg-light-surface-container-low/60 p-3 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="sc-commit-message" className="font-label font-semibold text-[10.5px] uppercase tracking-[0.08em] text-light-on-surface-variant">
+                Commit Message
+              </label>
+              <button
+                type="button"
+                title="Generate commit message from staged changes"
+                aria-label="Generate commit message"
+                disabled={generating || busy !== null || staged.length === 0}
+                onClick={generateMessage}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 -mr-1 rounded-md text-[11px] font-label text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40"
+              >
+                <Ms name={generating ? "progress_activity" : "auto_awesome"} className={`text-[13px] ${generating ? "animate-spin" : ""}`} />
+                Generate
+              </button>
+            </div>
+            <textarea
+              id="sc-commit-message"
+              ref={textareaRef}
+              rows={2}
+              value={draft}
+              onChange={(e) => setGitDraft(directory, e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  doCommit("commit");
+                }
               }}
-              className="w-8 inline-flex items-center justify-center rounded-r-md bg-brand text-white hover:opacity-90 border-l border-white/25"
-            >
-              <Ms name="expand_more" className="text-[15px]" />
-            </button>
-            {commitMenuOpen && (
-              <div className="absolute right-0 top-10 z-50 w-56 rounded-md border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1" onClick={(e) => e.stopPropagation()}>
-                <button type="button" onClick={() => doCommit("commit")} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                  <Ms name="check" className="text-[14px] text-light-on-surface-variant" /> Commit
-                  <span className="ml-auto font-mono text-[10px] text-light-on-surface-variant">⌘⏎</span>
-                </button>
-                <button type="button" onClick={() => doCommit("stageAll")} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                  <Ms name="done_all" className="text-[14px] text-light-on-surface-variant" /> Stage All &amp; Commit
-                </button>
-                <button type="button" onClick={() => doCommit("commitPush")} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
-                  <Ms name="cloud_upload" className="text-[14px] text-light-on-surface-variant" /> Commit &amp; Push
-                </button>
-                <button type="button" onClick={() => doCommit("amend")} disabled={!state.hasHead} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
-                  <Ms name="edit_note" className="text-[14px] text-light-on-surface-variant" /> Amend Last Commit
-                </button>
-              </div>
+              placeholder="Describe your changes..."
+              aria-label="Commit message"
+              spellCheck={false}
+              className="w-full resize-none rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest px-2.5 py-2 font-body text-[13px] leading-[18px] text-light-on-surface placeholder:text-light-on-surface-variant focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+            />
+            <div className="relative flex items-center gap-1.5">
+              <button
+                type="button"
+                id="sc-commit-button"
+                disabled={committing || totalChanges === 0}
+                onClick={() => doCommit("commit")}
+                title="Commit staged changes (⌘⏎)"
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg font-label text-[13px] transition-colors ${
+                  committing || totalChanges === 0
+                    ? "bg-light-surface-container text-light-on-surface-variant cursor-not-allowed"
+                    : "bg-brand text-white hover:bg-brand/90"
+                }`}
+              >
+                <Ms name={committing ? "progress_activity" : "check"} className={`text-[15px] ${committing ? "animate-spin" : ""}`} />
+                Commit
+              </button>
+              <button
+                type="button"
+                title="Commit options"
+                aria-label="Commit options"
+                aria-expanded={commitMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCommitMenuOpen((v) => !v);
+                  setBranchMenuOpen(false);
+                  setRepoMenuOpen(false);
+                  setMoreMenuOpen(false);
+                }}
+                className={`w-9 h-9 inline-flex items-center justify-center rounded-lg border border-light-outline-variant/60 bg-light-surface-container-lowest text-light-on-surface-variant hover:text-light-on-surface hover:bg-light-surface-container transition-colors ${commitMenuOpen ? "bg-light-surface-container text-light-on-surface" : ""}`}
+              >
+                <Ms name="expand_more" className="text-[15px]" />
+              </button>
+              {commitMenuOpen && (
+                <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest shadow-overlay py-1" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" onClick={() => doCommit("commit")} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                    <Ms name="check" className="text-[14px] text-light-on-surface-variant" /> Commit
+                    <span className="ml-auto font-mono text-[10px] text-light-on-surface-variant">⌘⏎</span>
+                  </button>
+                  <button type="button" onClick={() => doCommit("stageAll")} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                    <Ms name="done_all" className="text-[14px] text-light-on-surface-variant" /> Stage All &amp; Commit
+                  </button>
+                  <button type="button" onClick={() => doCommit("commitPush")} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low">
+                    <Ms name="cloud_upload" className="text-[14px] text-light-on-surface-variant" /> Commit &amp; Push
+                  </button>
+                  <button type="button" onClick={() => doCommit("amend")} disabled={!state.hasHead} className="w-full flex items-center gap-2 px-3 py-1.5 text-left font-body text-[13px] text-light-on-surface hover:bg-light-surface-container-low disabled:opacity-40">
+                    <Ms name="edit_note" className="text-[14px] text-light-on-surface-variant" /> Amend Last Commit
+                  </button>
+                </div>
+              )}
+            </div>
+            {draft.trim() && staged.length === 0 && unstaged.length > 0 && (
+              <p className="font-body text-[11px] leading-snug text-light-on-surface-variant">No staged changes — stage files first, or use the dropdown to stage all &amp; commit.</p>
             )}
           </div>
-          {draft.trim() && staged.length === 0 && unstaged.length > 0 && (
-            <p className="font-body text-[11px] leading-snug text-light-on-surface-variant">No staged changes — stage files first, or use the dropdown to stage all &amp; commit.</p>
-          )}
         </div>
 
-        <div className="mx-3 h-px bg-light-outline-variant" />
+        {/* Collapsible sections — uniform, borderless accordion rows grouped without divider lines */}
+        <div className="px-1.5 pt-2 flex flex-col gap-0.5">
 
         {/* Merge conflicts */}
         {conflicts.length > 0 && (
           <div className="flex flex-col">
-            {renderSectionHeader("conflicts", "Merge Conflicts", conflicts.length, "err", { uppercase: true })}
+            {renderSectionHeader("conflicts", "Merge Conflicts", conflicts.length, "err")}
             {openSections.conflicts && (
               <div className="flex flex-col pb-1">
                 {conflicts.map((f) => (
@@ -1128,12 +1108,10 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
             staged.length ? (
               renderFileRows(staged, true)
             ) : (
-              <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No staged changes.</p>
+              <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No staged changes.</p>
             )
           )}
         </div>
-
-        <div className="mx-3 h-px bg-light-outline-variant my-1" />
 
         {/* Changes */}
         <div className="flex flex-col">
@@ -1149,18 +1127,16 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
             unstaged.length ? (
               renderFileRows(unstaged, false)
             ) : (
-              <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">
+              <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">
                 {staged.length || conflicts.length ? "No unstaged changes." : "Working tree clean — no changes to commit."}
               </p>
             )
           )}
         </div>
 
-        <div className="mx-3 h-px bg-light-outline-variant my-1" />
-
         {/* Commits */}
         <div className="flex flex-col">
-          {renderSectionHeader("commits", "Commits", null, "muted", { uppercase: true })}
+          {renderSectionHeader("commits", "Commits", null, "muted")}
           {openSections.commits && (
             commits.length ? (
               <>
@@ -1178,33 +1154,28 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
                 )}
               </>
             ) : (
-              <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No commits yet.</p>
+              <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No commits yet.</p>
             )
           )}
         </div>
 
-        <div className="mx-3 h-px bg-light-outline-variant my-1" />
-
         {/* Incoming changes */}
         <div className="flex flex-col">
-          {renderSectionHeader("incoming", "Incoming Changes", inOut?.incoming.length ?? state.behind, "info", { uppercase: true })}
+          {renderSectionHeader("incoming", "Incoming Changes", inOut?.incoming.length ?? state.behind, "info")}
           {openSections.incoming &&
-            (inOut?.upstream ? renderCommitMiniList(inOut.incoming, "No incoming commits — up to date with the remote.") : <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No upstream configured for this branch.</p>)}
+            (inOut?.upstream ? renderCommitMiniList(inOut.incoming, "No incoming commits — up to date with the remote.") : <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No upstream configured for this branch.</p>)}
         </div>
 
         {/* Outgoing changes */}
         <div className="flex flex-col">
-          {renderSectionHeader("outgoing", "Outgoing Changes", inOut?.outgoing.length ?? state.ahead, "info", { uppercase: true })}
+          {renderSectionHeader("outgoing", "Outgoing Changes", inOut?.outgoing.length ?? state.ahead, "info")}
           {openSections.outgoing &&
-            (inOut?.upstream ? renderCommitMiniList(inOut.outgoing, "No outgoing commits — everything is pushed.") : <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No upstream configured for this branch.</p>)}
+            (inOut?.upstream ? renderCommitMiniList(inOut.outgoing, "No outgoing commits — everything is pushed.") : <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No upstream configured for this branch.</p>)}
         </div>
-
-        <div className="mx-3 h-px bg-light-outline-variant my-1" />
 
         {/* Stashes */}
         <div className="flex flex-col">
           {renderSectionHeader("stashes", "Stashes", stashes.length, "muted", {
-            uppercase: true,
             actions: iconAction("add", "Stash Changes", () => {
               setStashForm((p) => ({ open: !p.open, message: p.message }));
               setOpenSections((p) => ({ ...p, stashes: true }));
@@ -1233,7 +1204,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
                 </div>
               )}
               {stashes.length === 0 ? (
-                <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No stashes.</p>
+                <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No stashes.</p>
               ) : (
                 <div className="flex flex-col pb-1">
                   {stashes.map((s) => (
@@ -1261,17 +1232,14 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
           )}
         </div>
 
-        <div className="mx-3 h-px bg-light-outline-variant my-1" />
-
         {/* Branches */}
         <div className="flex flex-col">
           {renderSectionHeader("branches", "Branches", localBranches.length + remoteBranches.length, "muted", {
-            uppercase: true,
             actions: iconAction("add", "Create branch", () => setBranchDialog({ mode: "create", value: "" })),
           })}
           {openSections.branches && (
             <div className="flex flex-col pb-1">
-              {branches?.detached && <p className="px-3 pb-1 font-body text-[11px] text-warning">Detached HEAD — switch to a branch to commit or push.</p>}
+              {branches?.detached && <p className="pl-8 pr-3 pb-1 font-body text-[11px] text-warning">Detached HEAD — switch to a branch to commit or push.</p>}
               {localBranches.map((b) => (
                 <div key={b.name} className="group flex items-center gap-1 pl-3 pr-2 py-1 hover:bg-light-surface-container-low">
                   <button
@@ -1322,14 +1290,12 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
           )}
         </div>
 
-        <div className="mx-3 h-px bg-light-outline-variant my-1" />
-
         {/* Tags */}
         <div className="flex flex-col">
-          {renderSectionHeader("tags", "Tags", tags.length, "muted", { uppercase: true })}
+          {renderSectionHeader("tags", "Tags", tags.length, "muted")}
           {openSections.tags &&
             (tags.length === 0 ? (
-              <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No tags.</p>
+              <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No tags.</p>
             ) : (
               <div className="flex flex-col pb-1">
                 {tags.map((t) => (
@@ -1345,10 +1311,10 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
 
         {/* Remotes */}
         <div className="flex flex-col">
-          {renderSectionHeader("remotes", "Remotes", remotes.length, "muted", { uppercase: true })}
+          {renderSectionHeader("remotes", "Remotes", remotes.length, "muted")}
           {openSections.remotes &&
             (remotes.length === 0 ? (
-              <p className="px-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No remotes configured.</p>
+              <p className="pl-8 pr-3 pb-2 font-body text-[12px] text-light-on-surface-variant">No remotes configured.</p>
             ) : (
               <div className="flex flex-col pb-2">
                 {remotes.map((r) => (
@@ -1366,6 +1332,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
                 ))}
               </div>
             ))}
+        </div>
         </div>
       </div>
 
