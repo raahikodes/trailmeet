@@ -208,7 +208,7 @@ npm run typecheck      # tsc --noEmit
 npm test               # Git + installer + provider command tests
 npm run test:git       # 17 tests against temporary real Git repositories
 npm run test:setup     # 5 installer recipe/streaming/cancel tests
-npm run test:providers # 6 provider CLI + continuation-context tests
+npm run test:providers # 11 provider, continuation and project-detection tests
 npm run test:updates   # update version comparison + quick-run context tests
 ```
 
@@ -294,13 +294,13 @@ Trailmeet follows the **Minimal Clean** style guide: **Inter Variable** for UI t
 ```bash
 npm run test:git       # 17/17 passing
 npm run test:setup     # 5/5 passing
-npm run test:providers # 6/6 passing
+npm run test:providers # 11/11 passing
 npm run typecheck      # clean
 ```
 
 - **Git suite:** repository detection, modified/added/deleted/untracked/renamed files, staging/unstaging, partial hunk staging, commit/amend, history pagination, commit details, branches + remote tracking + detached HEAD, fetch/pull/push/sync with a bare remote, auth/network errors, merge conflicts + resolution, discard, stashes, tags/remotes, repository switching, repository init, filesystem watcher.
 - **Installer suite:** recipe coverage for all seven built-in agents, unknown-provider rejection, stdout/stderr streaming, non-zero exit handling, cancellation.
-- **Provider suite:** Antigravity binary preference, CLI argument shape (`--output-format stream-json` before an attached `-p=<prompt>`, with `--conversation` resume support), CLI-store resumability checks and continuation-context building/trimming for imported IDE sessions.
+- **Provider suite:** Antigravity binary preference, CLI argument shape (`--output-format stream-json` before an attached `-p=<prompt>`, with `--conversation` resume support), CLI-store resumability checks, continuation-context building/trimming for imported IDE sessions, and project Git detection that only treats a folder with its own `.git` metadata as a repository.
 
 ## Contributing & branch protection
 

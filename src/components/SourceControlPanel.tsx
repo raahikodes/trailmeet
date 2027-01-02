@@ -38,6 +38,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
   const openCodeFile = useApp((s) => s.openCodeFile);
   const setActiveProject = useApp((s) => s.setActiveProject);
   const setView = useApp((s) => s.setView);
+  const refreshProjects = useApp((s) => s.refreshProjects);
   const diffTarget = useApp((s) => s.diffTarget);
   const draft = useApp((s) => (directory ? s.gitDrafts[directory] ?? "" : ""));
   const setGitDraft = useApp((s) => s.setGitDraft);
@@ -251,6 +252,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
       }
       pushToast(res.message ?? "Initialized empty Git repository", "success");
       await afterChange();
+      await refreshProjects();
     } catch (err: any) {
       pushToast(String(err?.message ?? err), "error");
     } finally {
@@ -511,7 +513,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
               <span className="font-label text-[13px] font-semibold text-light-on-surface truncate leading-tight">{project?.name || shortPath(directory)}</span>
               <span className="font-mono text-[10px] text-light-on-surface-variant truncate leading-tight">{shortPath(directory)}</span>
             </span>
-            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-[10px] shrink-0">Folder</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-[10px] shrink-0">No Git</span>
           </div>
         </div>
         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
@@ -521,7 +523,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
           <div className="flex flex-col gap-1">
             <p className="font-title text-title-sm text-light-on-surface truncate max-w-full">{project?.name || shortPath(directory)}</p>
             <p className="font-body text-body-sm text-light-on-surface-variant">
-              This project is a local folder. Version control is optional — initialize Git only if you want change tracking, commits and history.
+              Git isn&apos;t configured for this folder yet. Initialize a repository to track changes, commits and history — optional, and no files are modified.
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap justify-center">
@@ -539,7 +541,7 @@ export function SourceControlPanel({ directory, project, projects, git, gitError
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container disabled:opacity-45 font-label text-label-sm"
             >
               <Ms name={initBusy ? "progress_activity" : "folder_git"} className={`text-[14px] ${initBusy ? "animate-spin" : ""}`} />
-              Initialize Git
+              {initBusy ? "Initializing…" : "Initialize Git"}
             </button>
           </div>
           <span className="font-mono text-[11px] text-light-outline break-all max-w-full">{shortPath(directory)}</span>

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { ProviderId, ProviderStatus, Project } from "../../src/shared/types";
 import { HOME, exists, expandHome, findExecutable, readJson, runCmd } from "./util";
@@ -566,12 +567,22 @@ export function buildRunArgs(
   }
 }
 
+/** A project is a Git repository only when the folder itself has `.git` metadata. */
+export function hasOwnGitMetadata(directory: string): boolean {
+  const dir = path.resolve(expandHome(directory || ""));
+  return Boolean(dir) && existsSync(path.join(dir, ".git"));
+}
+
 export function gitInfo(directory: string): Project["vcs"] {
-  const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
+  const empty = { isRepo: false, branch: null, remote: null, dirty: false, changes: [] };
+  // Do not let Git walk up into an enclosing repository: a project folder without its own
+  // `.git` metadata is a plain folder and should offer to initialize Git separately.
+  if (!hasOwnGitMetadata(directory)) return empty;
+  const dir = path.resolve(expandHome(directory));
   const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" };
   const run = (args: string[]) => {
     try {
-      return execFileSync("git", ["-C", directory, ...args], {
+      return execFileSync("git", ["-C", dir, ...args], {
         encoding: "utf8",
         timeout: 4000,
         stdio: ["ignore", "pipe", "ignore"],
@@ -583,7 +594,7 @@ export function gitInfo(directory: string): Project["vcs"] {
   };
   const runRaw = (args: string[]) => {
     try {
-      return execFileSync("git", ["-C", directory, ...args], {
+      return execFileSync("git", ["-C", dir, ...args], {
         encoding: "utf8",
         timeout: 4000,
         stdio: ["ignore", "pipe", "ignore"],
@@ -594,7 +605,7 @@ export function gitInfo(directory: string): Project["vcs"] {
     }
   };
   const inside = run(["rev-parse", "--is-inside-work-tree"]);
-  if (inside !== "true") return { isRepo: false, branch: null, remote: null, dirty: false, changes: [] };
+  if (inside !== "true") return empty;
   let branch = run(["rev-parse", "--abbrev-ref", "HEAD"]);
   if (!branch || branch === "HEAD") branch = run(["symbolic-ref", "--quiet", "--short", "HEAD"]);
   // Unborn repository: symbolic-ref resolves the default branch name even before the first commit.

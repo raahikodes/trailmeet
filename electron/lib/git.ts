@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type {
@@ -284,7 +284,18 @@ async function operationState(dir: string): Promise<string | null> {
   return null;
 }
 
-/** Resolve the repository root; returns null when directory is not a work tree. */
+function sameRealPath(a: string, b: string): boolean {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return path.resolve(a) === path.resolve(b);
+  }
+}
+
+/**
+ * Resolve the repository root for a project. Only a directory that is itself a Git work-tree
+ * root qualifies; a plain subfolder inside some enclosing repository is not treated as a repo.
+ */
 export async function resolveRepoRoot(directoryInput: string): Promise<{ root: string } | { error: string }> {
   const dir = expandHome(directoryInput || "");
   if (!dir || !existsSync(dir)) return { error: "Directory does not exist" };
@@ -293,6 +304,8 @@ export async function resolveRepoRoot(directoryInput: string): Promise<{ root: s
   } catch {
     return { error: "Directory is not readable" };
   }
+  // Require `.git` directly inside the folder (directory or worktree/submodule gitfile).
+  if (!existsSync(path.join(dir, ".git"))) return { error: "" };
   const inside = await execGit(dir, ["rev-parse", "--is-inside-work-tree"]);
   if (!inside.ok) {
     if (inside.notFound) return { error: "Git is not installed or not available on PATH." };
@@ -300,7 +313,10 @@ export async function resolveRepoRoot(directoryInput: string): Promise<{ root: s
   }
   if (inside.out.trim() !== "true") return { error: "" };
   const top = await execGit(dir, ["rev-parse", "--show-toplevel"]);
-  return { root: top.ok && top.out.trim() ? top.out.trim() : dir };
+  if (!top.ok || !top.out.trim()) return { root: dir };
+  const root = top.out.trim();
+  if (!sameRealPath(dir, root)) return { error: "" };
+  return { root };
 }
 
 export async function getGitState(directoryInput: string): Promise<GitState> {
@@ -896,7 +912,7 @@ export async function initRepository(directoryInput: string): Promise<GitOperati
     return fail("Directory is not readable");
   }
   const existing = await resolveRepoRoot(dir);
-  if (!("error" in existing)) return fail("This folder is already inside a Git repository.");
+  if (!("error" in existing)) return fail("This folder is already a Git repository.");
   let res = await execGit(dir, ["init", "-b", "main"]);
   if (!res.ok) res = await execGit(dir, ["init"]); // older Git without `-b`
   if (!res.ok) return failFrom(res, "git init failed");
