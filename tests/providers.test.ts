@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { buildRunArgs, getDef, isAntigravityCliConversation } from "../electron/lib/providers";
+import { buildRunArgs, getDef, gitInfo, hasOwnGitMetadata, isAntigravityCliConversation } from "../electron/lib/providers";
 import { buildContinuationPrompt, shouldForkImported } from "../src/lib/continuation";
 import { lastTurnChangedFiles } from "../src/lib/chatChanges";
 import type { DiffFile, Message } from "../src/shared/types";
@@ -136,4 +137,24 @@ test("continuation prompt trims older turns but keeps the newest context within 
   assert.doesNotMatch(prompt!, /old-user-0 /);
   assert.match(prompt!, /User's latest message:\nlatest question$/);
   assert.ok(prompt!.length < 2200, `prompt should stay bounded, got ${prompt!.length}`);
+});
+
+test("gitInfo only marks folders with their own .git metadata as Git repositories", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "trailmeet-gitinfo-"));
+  try {
+    execFileSync("git", ["-C", root, "init", "-b", "main"], { stdio: "ignore" });
+    const nested = path.join(root, "nested-folder");
+    mkdirSync(nested);
+    assert.equal(hasOwnGitMetadata(root), true);
+    assert.equal(hasOwnGitMetadata(nested), false);
+    const rootInfo = gitInfo(root);
+    assert.equal(rootInfo.isRepo, true);
+    assert.equal(rootInfo.branch, "main");
+    const nestedInfo = gitInfo(nested);
+    assert.equal(nestedInfo.isRepo, false);
+    assert.equal(nestedInfo.branch, null);
+    assert.deepEqual(nestedInfo.changes, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

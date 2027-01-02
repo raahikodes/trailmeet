@@ -20,6 +20,7 @@ export function ProjectsView() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "git" | "folder">("all");
   const [rescannedAt, setRescannedAt] = useState(Date.now());
+  const [initProjectId, setInitProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     refreshProjects();
@@ -33,14 +34,14 @@ export function ProjectsView() {
   }, [providers, rescannedAt]);
 
   const activeProject = projects.find((p) => p.id === activeProjectId) ?? projects[0] ?? null;
-  const isGitProject = (p: Project) => p.vcs?.isRepo === true || Boolean(p.vcs?.branch);
+  const isGitProject = (p: Project) => p.vcs?.isRepo === true;
   const activeIsRepo = activeProject ? isGitProject(activeProject) : false;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return projects.filter((p) => {
       const repo = isGitProject(p);
-      if (q && !`${p.name} ${p.directory} ${repo ? "git repository repo" : "folder"} ${p.vcs?.branch ?? ""}`.toLowerCase().includes(q)) return false;
+      if (q && !`${p.name} ${p.directory} ${repo ? "git repository repo" : "folder no git unconfigured"} ${p.vcs?.branch ?? ""}`.toLowerCase().includes(q)) return false;
       if (filter === "git" && !repo) return false;
       if (filter === "folder" && repo) return false;
       return true;
@@ -62,6 +63,28 @@ export function ProjectsView() {
     setActiveProject(p.id);
     useApp.getState().setRightTab("source");
     useApp.getState().setView("workspace");
+  };
+
+  const initializeGit = async (p: Project) => {
+    if (initProjectId) return;
+    const ok = window.confirm(
+      `Initialize a Git repository in "${p.name}"?\n\nThis creates a .git folder in ${shortPath(p.directory)} so changes can be tracked, committed and reviewed. No files are modified.`,
+    );
+    if (!ok) return;
+    setInitProjectId(p.id);
+    try {
+      const res = await window.multiagent.git.init(p.directory);
+      if (!res.ok) {
+        pushToast(res.error ?? "Could not initialize Git repository", "error");
+        return;
+      }
+      pushToast(res.message ?? "Initialized empty Git repository", "success");
+      await refreshProjects();
+    } catch (err: any) {
+      pushToast(String(err?.message ?? err), "error");
+    } finally {
+      setInitProjectId(null);
+    }
   };
 
   const rescan = async () => {
@@ -189,11 +212,12 @@ export function ProjectsView() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => openSourceControl(activeProject)}
-                    className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors"
+                    onClick={() => initializeGit(activeProject)}
+                    disabled={initProjectId === activeProject.id}
+                    className="inline-flex items-center gap-1 px-gutter-sm py-1 rounded bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container font-label text-label-sm transition-colors disabled:opacity-50"
                   >
-                    <Ms name="folder" className="text-[14px]" />
-                    <span>Open Folder</span>
+                    <Ms name={initProjectId === activeProject.id ? "progress_activity" : "folder_git"} className={`text-[14px] ${initProjectId === activeProject.id ? "animate-spin" : ""}`} />
+                    <span>{initProjectId === activeProject.id ? "Initializing…" : "Initialize Git"}</span>
                   </button>
                 )}
               </div>
@@ -217,9 +241,9 @@ export function ProjectsView() {
                 </>
               ) : (
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-label text-label-sm text-light-on-surface-variant">Type</span>
-                  <span className="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface">
-                    <Ms name="folder" className="text-[13px] text-light-on-surface-variant" /> Local folder
+                  <span className="font-label text-label-sm text-light-on-surface-variant">Git</span>
+                  <span className="inline-flex items-center gap-1 font-label text-label-sm text-light-on-surface-variant">
+                    <Ms name="folder_git" className="text-[13px]" /> Not configured
                   </span>
                 </div>
               )}
@@ -273,8 +297,8 @@ export function ProjectsView() {
                           {repo ? (
                             <span className="font-mono text-mono-sm px-gutter-xs py-0.5 rounded bg-light-surface-container-low text-light-on-surface-variant max-w-[110px] truncate">{p.vcs?.branch ?? "git"}</span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded bg-light-surface-container text-light-on-surface-variant font-label text-label-sm">
-                              <Ms name="folder" className="text-[12px]" /> Folder
+                            <span className="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded bg-light-surface-container text-light-on-surface-variant font-label text-label-sm" title="No .git folder in this project">
+                              <Ms name="folder_git" className="text-[12px]" /> No Git
                             </span>
                           )}
                           <button type="button" title="Edit project" className="p-0.5 rounded text-light-on-surface-variant opacity-0 group-hover:opacity-100 hover:bg-light-surface-container hover:text-light-on-surface" onClick={(e) => { e.stopPropagation(); setEditing(p); }}>
@@ -300,9 +324,19 @@ export function ProjectsView() {
                         {repo ? (
                           p.vcs?.dirty ? <span className="text-warning tabular-nums">{changes} changed files</span> : <span className="text-success">Clean working tree</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-light-on-surface-variant">
-                            <Ms name="folder" className="text-[12px]" /> Not a Git repository
-                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              initializeGit(p);
+                            }}
+                            disabled={initProjectId === p.id}
+                            title={`Initialize a Git repository in ${p.name}`}
+                            className="inline-flex items-center gap-1 px-gutter-xs py-0.5 rounded bg-light-surface-container-low hover:bg-light-surface-container text-light-primary font-label text-label-sm transition-colors disabled:opacity-50"
+                          >
+                            <Ms name={initProjectId === p.id ? "progress_activity" : "folder_git"} className={`text-[12px] ${initProjectId === p.id ? "animate-spin" : ""}`} />
+                            {initProjectId === p.id ? "Initializing…" : "Initialize Git"}
+                          </button>
                         )}
                         <span className="text-light-on-surface-variant tabular-nums shrink-0">{relativeTime(p.updatedAt)}</span>
                       </div>

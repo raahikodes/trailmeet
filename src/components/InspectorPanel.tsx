@@ -311,7 +311,7 @@ export function InspectorPanel() {
                 className="mt-0.5 inline-flex items-center justify-center gap-1.5 py-1 rounded-md border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container-low transition-colors"
               >
                 <Ms name={projectIsRepo ? "fork_right" : "folder_git"} className={`text-[14px] ${projectIsRepo ? "text-brand" : "text-light-on-surface-variant"}`} />
-                {projectIsRepo ? "Open Source Control" : "Source Control & Git setup"}
+                {projectIsRepo ? "Open Source Control" : "Initialize Git…"}
               </button>
             </>
           ) : (

@@ -192,13 +192,25 @@ test("initRepository turns a plain folder into a Git repository", async () => {
   // Initializing again is rejected without touching the existing repository.
   const again = await initRepository(dir);
   assert.equal(again.ok, false);
-  assert.match(again.error ?? "", /already inside a Git repository/i);
+  assert.match(again.error ?? "", /already a Git repository/i);
 
-  // A nested folder inside a repo is also rejected.
+  // A plain folder inside an enclosing repo is NOT shown as a repo of its own; it can opt in
+  // to its own Git repository instead of inheriting the parent repository.
   const nested = path.join(dir, "nested");
   mkdirSync(nested, { recursive: true });
+  write(nested, "app.py", "print('nested')\n");
+  let nestedState = await getGitState(nested);
+  assert.equal(nestedState.isRepo, false, "subfolder inside a repo must not inherit parent Git state");
+  const nestedBranches = await getBranches(nested);
+  assert.ok(!nestedBranches.error);
+  assert.deepEqual(nestedBranches.local, []);
   const nestedRes = await initRepository(nested);
-  assert.equal(nestedRes.ok, false);
+  assert.equal(nestedRes.ok, true, nestedRes.error);
+  assert.equal(existsSync(path.join(nested, ".git")), true);
+  nestedState = await getGitState(nested);
+  assert.equal(nestedState.isRepo, true);
+  assert.equal(nestedState.repoRoot, realpathSync(nested));
+  assert.equal(nestedState.branch, "main");
 
   // Missing directory is reported cleanly.
   const missing = await initRepository(path.join(parent, "nope"));
